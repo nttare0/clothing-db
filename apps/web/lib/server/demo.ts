@@ -20,10 +20,29 @@ async function readRemoved(): Promise<boolean> {
   return s === "removed";
 }
 
+// Serverless lambdas live for minutes at most; caching the demo flag for 60s
+// removes 2 database round trips from EVERY page render (the root layout
+// asks on every request). The demo ending via markDemoWorked() is reflected
+// within the TTL on server renders, instantly on the client.
+let demoCache: { value: "active" | "none"; at: number } | null = null;
+const DEMO_CACHE_TTL_MS = 60_000;
+
 export async function getDemoState(): Promise<"active" | "none"> {
-  if (await readRemoved()) return "none";
-  const sales = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM sales`;
-  return (sales[0]?.n ?? 0) === 0 ? "active" : "none";
+  if (demoCache && Date.now() - demoCache.at < DEMO_CACHE_TTL_MS) return demoCache.value;
+  let value: "active" | "none" = "none";
+  try {
+    if (!(await readRemoved())) {
+      const sales = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM sales`;
+      value = (sales[0]?.n ?? 0) === 0 ? "active" : "none";
+    }
+  } catch (err) {
+    // Root layout tolerates a dead DB — keep behaviour: demo treated as off,
+    // and don't cache the failure.
+    console.error("demo_state_failed", err);
+    return "none";
+  }
+  demoCache = { value, at: Date.now() };
+  return value;
 }
 
 const LEGACY_VARIANT_IDS = [
@@ -79,6 +98,7 @@ export async function removeDemoData(actorId: string | null, requestId?: string)
     `;
   });
 
+  demoCache = { value: "none", at: Date.now() };
   await audit(actorId, "demo.remove", "system", null, { after: counts, requestId });
   return { removed: true, counts };
 }
