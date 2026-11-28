@@ -26,9 +26,20 @@ function getClient(): Sql {
       // lambda only ever runs one query at a time per invocation anyway.
       max: 1,
       idle_timeout: 20,
+      // Serverless lambdas get frozen between invocations — timers don't run,
+      // so an idle socket can sit half-dead for minutes and get hung on next
+      // use. Recycle every connection after 60s so stale sockets are never
+      // reused.
+      max_lifetime: 60,
       // Fail fast instead of hanging the request for 10s on a stalled connect.
       connect_timeout: 5,
-      connection: { application_name: "clothflow-web" },
+      connection: {
+        application_name: "clothflow-web",
+        // Belt and braces: kill runaway statements and lock waits server-side.
+        statement_timeout: 15000,
+        lock_timeout: 5000,
+        idle_in_transaction_session_timeout: 10000,
+      },
     });
   }
   return client;
