@@ -274,7 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile drawer */}
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden print:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <button
+          <button type="button"
             className="absolute inset-0 bg-black/40"
             aria-label="Close navigation"
             onClick={() => setOpen(false)}

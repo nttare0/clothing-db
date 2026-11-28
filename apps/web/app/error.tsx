@@ -59,14 +59,14 @@ export default function Error({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {chunk ? (
-          <button
+          <button type="button"
             onClick={() => window.location.reload()}
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             <RefreshCwIcon className="size-4" aria-hidden /> Reload now
           </button>
         ) : (
-          <button
+          <button type="button"
             onClick={reset}
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >

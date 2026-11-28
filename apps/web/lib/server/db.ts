@@ -21,9 +21,14 @@ function getClient(): Sql {
     client = postgres(connectionString, {
       ssl: sslDisabled ? false : "require",
       prepare: false,
-      max: 4,
+      // Serverless: one connection per invocation — Supabase's transaction
+      // pooler multiplexes many clients onto few server connections, and each
+      // lambda only ever runs one query at a time per invocation anyway.
+      max: 1,
       idle_timeout: 20,
-      connect_timeout: 10,
+      // Fail fast instead of hanging the request for 10s on a stalled connect.
+      connect_timeout: 5,
+      connection: { application_name: "clothflow-web" },
     });
   }
   return client;

@@ -42,17 +42,28 @@ export function fail(c: Context, status: number, code: string, message: string) 
 export async function findSessionUser(token: string | undefined): Promise<AuthedUser | null> {
   if (!token) return null;
   const token_hash = hashToken(token);
+  // One round trip: the session check and the (throttled) last-seen bump
+  // travel together instead of costing two network calls per API request.
   const rows = await sql<(Omit<AuthedUser, "impersonatedBy"> & { active_until: string | null; session_id: string; last_seen_at: string; impersonated_by: string | null; impersonator_name: string | null })[]>`
-    SELECT u.id, u.name, u.email, u.role, u.username, u.active_until,
-           s.id AS session_id, s.last_seen_at, s.impersonated_by, iu.name AS impersonator_name
-    FROM sessions s
-    JOIN users u ON u.id = s.user_id
-    LEFT JOIN users iu ON iu.id = s.impersonated_by
-    WHERE s.token_hash = ${token_hash}
-      AND s.revoked_at IS NULL
-      AND s.expires_at > now()
-      AND u.status = 'active'
-    LIMIT 1
+    WITH session_row AS (
+      SELECT u.id, u.name, u.email, u.role, u.username, u.active_until,
+             s.id AS session_id, s.last_seen_at, s.impersonated_by, iu.name AS impersonator_name
+      FROM sessions s
+      JOIN users u ON u.id = s.user_id
+      LEFT JOIN users iu ON iu.id = s.impersonated_by
+      WHERE s.token_hash = ${token_hash}
+        AND s.revoked_at IS NULL
+        AND s.expires_at > now()
+        AND u.status = 'active'
+      LIMIT 1
+    ), bump AS (
+      UPDATE sessions
+      SET last_seen_at = now()
+      WHERE id = (SELECT session_id FROM session_row)
+        AND last_seen_at < now() - interval '1 minute'
+      RETURNING id
+    )
+    SELECT sr.*, (SELECT count(*) FROM bump) AS bumped FROM session_row sr
   `;
   const row = rows[0];
   if (!row) return null;
@@ -83,11 +94,6 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   const user = await findSessionUser(token);
   if (!user) return fail(c, 401, "SESSION_EXPIRED", "Your session ended after 15 minutes of inactivity. Sign in again.");
   c.set("user", user);
-  // Bump last_seen at most once a minute so the idle clock and the
-  // owner "who is online" view stay accurate without a write per request.
-  if (token) {
-    await sql`UPDATE sessions SET last_seen_at = now() WHERE token_hash = ${hashToken(token)} AND last_seen_at < now() - interval '1 minute'`;
-  }
   await next();
 };
 

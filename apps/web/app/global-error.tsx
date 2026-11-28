@@ -52,7 +52,7 @@ export default function GlobalError({
               </p>
             </>
           )}
-          <button
+          <button type="button"
             onClick={chunk ? () => window.location.reload() : reset}
             style={{ height: 40, padding: "0 18px", borderRadius: 8, border: 0, background: "#3157d5", color: "#fff", fontWeight: 600, cursor: "pointer" }}
           >
