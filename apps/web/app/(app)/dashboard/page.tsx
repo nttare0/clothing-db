@@ -120,8 +120,10 @@ export default function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
                 <kpi.icon className={`size-4 ${kpi.warn && data && data.lowStockCount > 0 ? "text-amber-600" : "text-muted-foreground"}`} aria-hidden />
               </div>
-              {loading || kpi.value === null ? (
+              {loading ? (
                 <Skeleton className="h-7 w-20" />
+              ) : kpi.value === null ? (
+                <p className="text-lg font-semibold tracking-tight text-muted-foreground">—</p>
               ) : (
                 <p className="truncate text-lg font-semibold tracking-tight sm:text-xl">{kpi.value}</p>
               )}
@@ -156,6 +158,8 @@ export default function DashboardPage() {
         <CardContent>
           {loading ? (
             <Skeleton className="h-36 w-full" />
+          ) : !data && error ? (
+            <SectionRetry onRetry={load} />
           ) : data && data.trend.length > 0 ? (
             <TrendChart trend={data.trend} />
           ) : (
@@ -178,7 +182,9 @@ export default function DashboardPage() {
               <div className="flex flex-col gap-2">
                 {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
               </div>
-            ) : data && data.recentSales.length > 0 ? (
+            ) : !data && error ? (
+            <SectionRetry onRetry={load} />
+          ) : data && data.recentSales.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -224,7 +230,9 @@ export default function DashboardPage() {
               <div className="flex flex-col gap-2">
                 {[0, 1, 2].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
               </div>
-            ) : data && data.lowStock.length > 0 ? (
+            ) : !data && error ? (
+            <SectionRetry onRetry={load} />
+          ) : data && data.lowStock.length > 0 ? (
               <ul className="flex flex-col divide-y divide-border">
                 {data.lowStock.map((item) => (
                   <li key={item.variantId} className="flex items-center justify-between gap-3 py-2">
@@ -247,6 +255,22 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+    </div>
+  );
+}
+
+/** Honest "couldn't load" block for a dashboard section — never a fake empty state or an endless skeleton. */
+function SectionRetry({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-8 text-center">
+      <p className="text-sm text-muted-foreground">Couldn&apos;t load this right now.</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+      >
+        Try again
+      </button>
     </div>
   );
 }
