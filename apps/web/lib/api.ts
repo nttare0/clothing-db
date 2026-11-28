@@ -87,7 +87,8 @@ export async function api<T>(
   } catch {
     throw new ApiError(0, {
       code: "NETWORK_ERROR",
-      message: "We can't reach the server right now. Please check your internet connection and try again.",
+      message:
+        "ClothFlow can't reach the server right now. If the store's internet is down this will keep happening — try again in a moment, and tell the store administrator if it doesn't come back.",
     });
   }
 
@@ -116,7 +117,10 @@ export async function api<T>(
   if (!res.ok || (payload && payload.error)) {
     const shape = payload?.error ?? {
       code: `HTTP_${res.status}`,
-      message: "That didn't work. Please try again.",
+      message:
+        res.status >= 500
+          ? `That didn't work — ClothFlow is having trouble right now (code HTTP_${res.status}). Try again in a moment. If it keeps happening, tell the store administrator and give them this code.`
+          : "That didn't work. Please try again.",
     };
     throw new ApiError(res.status, shape);
   }

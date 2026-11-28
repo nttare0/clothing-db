@@ -139,7 +139,7 @@ export default function DashboardPage() {
           </div>
           <div role="tablist" aria-label="Date range" className="flex rounded-lg border border-border p-0.5">
             {RANGES.map((r) => (
-              <button
+              <button type="button"
                 key={r.id}
                 role="tab"
                 aria-selected={range === r.id}

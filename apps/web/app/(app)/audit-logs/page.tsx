@@ -146,9 +146,9 @@ export default function AuditLogsPage() {
             <div className="flex items-center justify-between gap-2 border-t border-border p-3 text-sm">
               <span className="text-muted-foreground">{data.total} event{data.total === 1 ? "" : "s"}</span>
               <div className="flex items-center gap-2">
-                <button className="rounded-md border border-border px-2 py-1 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+                <button type="button" className="rounded-md border border-border px-2 py-1 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
                 <span className="tabular-nums text-muted-foreground">{page} / {totalPages}</span>
-                <button className="rounded-md border border-border px-2 py-1 disabled:opacity-40" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
+                <button type="button" className="rounded-md border border-border px-2 py-1 disabled:opacity-40" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
               </div>
             </div>
           </Card>

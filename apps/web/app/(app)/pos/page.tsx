@@ -329,7 +329,7 @@ export default function PosPage() {
   if (step === "payment") {
     return (
       <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4 pt-6 sm:p-6">
-        <button onClick={() => setStep("cart")} className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => setStep("cart")} className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeftIcon className="size-4" aria-hidden /> Back to cart
         </button>
 
@@ -426,7 +426,7 @@ export default function PosPage() {
   function renderTile(item: SearchResult) {
     return (
       <li key={item.variantId}>
-        <button
+        <button type="button"
           onClick={() => addToCart(item, 1)}
           disabled={item.sellable <= 0}
           className="flex w-full flex-col gap-1 rounded-xl border border-border bg-card p-3 text-left transition-colors enabled:hover:border-primary enabled:hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60"
@@ -497,7 +497,7 @@ export default function PosPage() {
           {cart.length > 0 ? <Badge variant="secondary">{cart.length}</Badge> : null}
         </h2>
         {cart.length > 0 ? (
-          <button className="text-xs font-medium text-muted-foreground hover:text-destructive" onClick={() => setCart([])}>
+          <button type="button" className="text-xs font-medium text-muted-foreground hover:text-destructive" onClick={() => setCart([])}>
             Clear cart
           </button>
         ) : null}
@@ -599,7 +599,7 @@ export default function PosPage() {
         </div>
 
         {/* Mobile cart summary bar */}
-        <button
+        <button type="button"
           className="flex items-center justify-between gap-3 rounded-xl border border-border bg-primary px-4 py-3 text-primary-foreground lg:hidden"
           onClick={() => setMobileView("cart")}
         >
@@ -611,7 +611,7 @@ export default function PosPage() {
       {/* Cart side */}
       <div className={`min-h-0 w-full lg:w-96 ${mobileView === "cart" ? "flex" : "hidden lg:flex"} flex-col`}>
         {mobileView === "cart" ? (
-          <button onClick={() => setMobileView("catalog")} className="mb-2 flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground">
+          <button type="button" onClick={() => setMobileView("catalog")} className="mb-2 flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground">
             <ArrowLeftIcon className="size-4" aria-hidden /> Back to catalogue
           </button>
         ) : null}

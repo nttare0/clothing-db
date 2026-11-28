@@ -57,7 +57,7 @@ export default function AppError({
         )}
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <button
+        <button type="button"
           onClick={chunk ? () => window.location.reload() : reset}
           className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
