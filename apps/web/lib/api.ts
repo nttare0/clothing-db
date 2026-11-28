@@ -71,6 +71,10 @@ export async function api<T>(
     if (cached !== undefined) return cached as T;
   }
 
+  // A request that never answers must not spin forever: fail fast with a
+  // retryable error (the caller shows an alert instead of an endless loader).
+  const TIMEOUT_MS = 15_000;
+
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
@@ -83,13 +87,22 @@ export async function api<T>(
       credentials: "same-origin",
       cache: "no-store",
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
-    throw new ApiError(0, {
-      code: "NETWORK_ERROR",
-      message:
-        "ClothFlow can't reach the server right now. If the store's internet is down this will keep happening — try again in a moment, and tell the store administrator if it doesn't come back.",
-    });
+  } catch (err) {
+    const aborted =
+      err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new ApiError(0, aborted
+      ? {
+          code: "TIMEOUT",
+          message:
+            "ClothFlow is taking too long to answer. Your connection might be slow — try again in a moment.",
+        }
+      : {
+          code: "NETWORK_ERROR",
+          message:
+            "ClothFlow can't reach the server right now. If the store's internet is down this will keep happening — try again in a moment, and tell the store administrator if it doesn't come back.",
+        });
   }
 
   let payload: { data?: T; error?: ApiErrorShape } | null = null;
