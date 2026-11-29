@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../db";
 import { audit, fail, ok, requireAuth, requirePermission } from "../http";
+import { AUDIT_AREA_KEYS, auditAreaRegex, type AuditAreaKey } from "@/lib/audit-areas";
 import { zValidator } from "@hono/zod-validator";
 import { hook } from "../validate";
 import { hashPassword } from "../crypto";
@@ -296,6 +297,8 @@ auditRoutes.get("/", requireAuth, requirePermission("audit.view"), async (c) => 
   const actor = params.get("actor") ?? "";
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
+  const area = params.get("area") ?? "";
+  const areaRegex = AUDIT_AREA_KEYS.includes(area as AuditAreaKey) ? auditAreaRegex(area as AuditAreaKey) : null;
   const page = Math.max(1, Number(params.get("page") ?? "1") || 1);
   const pageSize = Math.min(100, Math.max(1, Number(params.get("pageSize") ?? "30") || 30));
   const offset = (page - 1) * pageSize;
@@ -307,14 +310,15 @@ auditRoutes.get("/", requireAuth, requirePermission("audit.view"), async (c) => 
     WHERE (${actor === "" ? null : actor}::uuid IS NULL OR a.actor_id = ${isUuid ? actor : null}::uuid)
       AND (${dateOk(from) ? from : null}::date IS NULL OR a.created_at >= ${dateOk(from) ? from : null}::date)
       AND (${dateOk(to) ? to : null}::date IS NULL OR a.created_at < (${dateOk(to) ? to : null}::date + 1))
+      AND (${areaRegex}::text IS NULL OR a.action ~* ${areaRegex})
       AND (${search === "" ? null : like}::text IS NULL
            OR lower(a.action) LIKE ${like} OR lower(a.entity_type) LIKE ${like} OR lower(coalesce(u.name, '')) LIKE ${like})
   `;
 
   const rows = await sql<
-    { id: string; created_at: string; action: string; entity_type: string; entity_id: string | null; actor_name: string | null; request_id: string | null }[]
+    { id: string; created_at: string; action: string; entity_type: string; entity_id: string | null; actor_name: string | null; request_id: string | null; after_data: unknown }[]
   >`
-    SELECT a.id, a.created_at, a.action, a.entity_type, a.entity_id, u.name AS actor_name, a.request_id
+    SELECT a.id, a.created_at, a.action, a.entity_type, a.entity_id, u.name AS actor_name, a.request_id, a.after_data
     FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id
     ${where}
     ORDER BY a.created_at DESC
@@ -336,6 +340,7 @@ auditRoutes.get("/", requireAuth, requirePermission("audit.view"), async (c) => 
       entityId: r.entity_id,
       actorName: r.actor_name,
       requestId: r.request_id,
+      after: r.after_data ?? null,
     })),
     total: Number(countRows[0]?.count ?? 0),
     page,
