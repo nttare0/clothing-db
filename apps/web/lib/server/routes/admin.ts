@@ -30,8 +30,25 @@ async function uniqueUsername(base: string, excludeId?: string): Promise<string>
   return `${root.slice(0, 32)}-${Date.now().toString(36)}`;
 }
 
-function safeJsonParse(v: string): unknown {
-  try { return JSON.parse(v); } catch { return v; }
+/**
+ * Settings values are jsonb. Rows in the wild picked up extra JSON-encoding
+ * layers over time (a stored jsonb *string* whose content is itself JSON,
+ * e.g. `"\"gfg\""` for "gfg"), and every re-save nested one more. Unwrap
+ * however deep it goes and return the innermost value. Non-string input and
+ * strings that aren't JSON pass through unchanged.
+ */
+function unwrapJsonDeep(input: unknown, depth = 0): unknown {
+  if (typeof input !== "string" || depth >= 8) return input;
+  const trimmed = input.trim();
+  if (trimmed === "") return input;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return input; // plain text — this is the actual value
+  }
+  if (parsed === input) return input;
+  return unwrapJsonDeep(parsed, depth + 1);
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -369,15 +386,8 @@ settingsRoutes.get("/", requireAuth, async (c) => {
   const rows = await sql<{ key: string; value: unknown }[]>`SELECT key, value FROM settings WHERE key = ANY(${[...PUBLIC_KEYS]})`;
   const out: Record<string, unknown> = {};
   for (const r of rows) {
-    // Tolerate values that were stored double-encoded as JSON strings (self-heal reads).
-    let value = r.value;
-    if (typeof value === "string") {
-      const trimmed = value.trim();
-      if (trimmed.startsWith("[") || trimmed.startsWith("{") || /^-?\d+(\.\d+)?$/.test(trimmed) || trimmed === "true" || trimmed === "false") {
-        try { value = JSON.parse(trimmed); } catch { /* keep raw string */ }
-      }
-    }
-    out[r.key] = value;
+    // Heal any number of legacy JSON-encoding layers (see unwrapJsonDeep).
+    out[r.key] = unwrapJsonDeep(r.value);
   }
   // Fill defaults so a fresh deployment still prints a sensible receipt.
   if (out.store_name === undefined) out.store_name = "ClothFlow Store";
@@ -398,12 +408,12 @@ settingsRoutes.patch(
     store_phone: z.string().trim().max(40).optional(),
     receipt_footer: z.string().trim().max(200).optional(),
     low_stock_default: z.preprocess(
-      (v) => (typeof v === "string" && v.trim() !== "" && !Number.isNaN(Number(v)) ? Number(v) : v),
+      (v) => unwrapJsonDeep(v),
       z.number().int().min(0).max(100_000),
     ).optional(),
     allowed_payment_methods: z.preprocess(
       // Tolerate a legacy/double-encoded string coming back from the client.
-      (v) => (typeof v === "string" ? safeJsonParse(v) : v),
+      (v) => unwrapJsonDeep(v),
       z.array(z.enum(["cash", "mobile_money", "card", "bank_transfer"]), { message: "Payment methods must be ticked choices — tick at least one." })
         .min(1, "Keep at least one payment method.")
         .max(4),
@@ -412,7 +422,10 @@ settingsRoutes.patch(
   async (c) => {
     const body = c.req.valid("json") as Partial<Record<PublicKey, unknown>>;
     const user = c.get("user");
-    const entries = Object.entries(body).filter(([, v]) => v !== undefined);
+    // Heal any legacy encoding layers before storing — writes become self-repairing.
+    const entries = Object.entries(body)
+      .map(([key, value]) => [key, unwrapJsonDeep(value)] as const)
+      .filter(([, v]) => v !== undefined);
     if (entries.length === 0) return ok(c, { ok: true });
 
     await sql.begin(async (tx) => {
@@ -425,7 +438,7 @@ settingsRoutes.patch(
       }
     });
     await audit(user.id, "settings.update", "settings", null, {
-      after: body,
+      after: Object.fromEntries(entries),
       requestId: c.get("requestId"),
     });
     return ok(c, { ok: true });

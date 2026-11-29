@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { roleCan, type Permission } from "@/lib/permissions";
 import { useDemoActive, dismissDemo } from "@/lib/demo-state";
+import { DeviceNotificationsAuto } from "@/components/device-notifications-auto";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useOnline } from "@/lib/use-online";
 import { Button } from "@/components/ui/button";
@@ -378,6 +379,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
+        <DeviceNotificationsAuto />
         <main className="min-w-0 flex-1" id="main-content" tabIndex={-1}>{children}</main>
       </div>
     </div>

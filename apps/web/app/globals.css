@@ -138,9 +138,48 @@
   .receipt-page .print\:hidden {
     display: none !important;
   }
+  .receipt-card {
+    max-width: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .receipt-card,
+  .receipt-card * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
   main {
     padding: 0 !important;
   }
+}
+
+/* Scrollbars, as close to invisible as possible: a hair-thin track that only
+   reveals a faint thumb while the pointer is over the scrollable area
+   (Firefox honours thin+transparent, WebKit the pseudo-elements). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover {
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
 }
 
 /* Prevent stray horizontal overflow on small screens (tables scroll inside their containers). */
