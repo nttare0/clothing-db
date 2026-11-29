@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   title: "Help",
   description:
     "Short answers for everyday ClothFlow tasks plus the full Store Operations Manual (PDF): ringing up sales, receiving stock, adding products, reading the stock ledger, printing receipts, working offline and managing your account.",
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
 };
 
 const TOPICS = [
@@ -94,15 +94,7 @@ const TOPICS = [
 
 export default function HelpPage() {
   return (
-    <main className="min-h-dvh bg-background">
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6">
-      <header className="flex items-center justify-between border-b pb-4">
-        <Link href="/signin" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"><ShirtIcon className="size-4" aria-hidden /></span>
-          ClothFlow
-        </Link>
-        <Link href="/signin" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Sign in</Link>
-      </header>
       <div className="flex items-center gap-3">
         <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <CircleHelpIcon className="size-6" aria-hidden />
@@ -121,13 +113,12 @@ export default function HelpPage() {
           </CardTitle>
           <CardDescription>
             The full manual for new staff: every screen and operation in the right order — first sign-in, first-day
-            setup, daily selling, stock work, returns, reports, troubleshooting and the owner checklists. About 12 pages,
-            no store data, safe to print for the till.
+            setup, daily selling, stock work, returns, reports, troubleshooting and the owner checklists. About 12 pages, no store data, safe to print for the till.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
           <a
-            href="/help/ClothFlow-Store-Operations-Manual.pdf"
+            href="/help/manual.pdf"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
@@ -136,7 +127,7 @@ export default function HelpPage() {
             View manual
           </a>
           <a
-            href="/help/ClothFlow-Store-Operations-Manual.pdf"
+            href="/help/manual.pdf"
             download="ClothFlow-Store-Operations-Manual.pdf"
             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
@@ -177,7 +168,7 @@ export default function HelpPage() {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            ClothFlow · Single store · RWF. This page is the public help for ClothFlow staff and contains no store data.
+            ClothFlow · Single store · RWF · Visible to signed-in staff only. Contains no store data.
           </p>
           <p className="mt-2 text-sm">
             <Link href="/dashboard" className="font-medium text-primary hover:underline">Back to the dashboard</Link>
@@ -185,6 +176,5 @@ export default function HelpPage() {
         </CardContent>
       </Card>
     </div>
-    </main>
   );
 }
