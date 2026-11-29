@@ -5,6 +5,7 @@ import { audit, fail, ok, requireAuth, requirePermission } from "../http";
 import { roleCan } from "../permissions";
 import { zValidator } from "@hono/zod-validator";
 import { hook, uuidLike } from "../validate";
+import { generateBarcode, generateSku } from "../variant-codes";
 
 // ---------- Categories ----------
 export const categoryRoutes = new Hono();
@@ -116,11 +117,16 @@ const variantInput = z.object({
   id: uuidLike.optional(),
   size: z.string().trim().min(1, "Size is required.").max(20),
   colour: z.string().trim().max(60).nullable().optional(),
-  sku: z.string().trim().min(1, "SKU is required.").max(60),
-  barcode: z.string().trim().max(60).nullable().optional(),
+  sku: z.string().trim().max(60).nullable().optional(),
+  barcode: z.string().trim().max(80).nullable().optional(),
   sellingPrice: z.number().finite().min(0, "Price cannot be negative.").nullable().optional(),
   reorderLevel: z.number().int().min(0, "Reorder level cannot be negative.").max(1_000_000).default(0),
 });
+
+const blankToNull = (v?: string | null) => {
+  const t = v?.trim();
+  return t ? t : null;
+};
 
 const productBody = z.object({
   name: z.string().trim().min(1, "Product name is required.").max(160),
@@ -324,7 +330,7 @@ productRoutes.post(
     const body = c.req.valid("json") as z.infer<typeof productBody>;
     const user = c.get("user");
 
-    const skus = body.variants.map((v) => v.sku.trim().toUpperCase());
+    const skus = body.variants.map((v) => blankToNull(v.sku)?.toUpperCase()).filter((v): v is string => Boolean(v));
     if (new Set(skus).size !== skus.length) {
       return fail(c, 400, "DUPLICATE_VARIANT", "Each variant needs its own unique SKU.");
     }
@@ -340,10 +346,12 @@ productRoutes.post(
         const productId = productRows[0]!.id;
 
         for (const v of body.variants) {
+          const sku = blankToNull(v.sku)?.toUpperCase() ?? generateSku(body.name);
+          const barcode = blankToNull(v.barcode)?.toLowerCase() ?? generateBarcode();
           const variantRows = await tx<{ id: string }[]>`
             INSERT INTO product_variants (product_id, size, colour, sku, barcode, selling_price, reorder_level)
             VALUES (${productId}, ${v.size.trim()}, ${v.colour?.trim() || null},
-                    ${v.sku.trim().toUpperCase()}, ${v.barcode?.trim().toLowerCase() || null},
+                    ${sku}, ${barcode},
                     ${v.sellingPrice ?? null}, ${v.reorderLevel ?? 0})
             RETURNING id
           `;
@@ -381,7 +389,7 @@ productRoutes.patch(
     const body = c.req.valid("json") as Partial<z.infer<typeof productBody>>;
     const user = c.get("user");
 
-    const existing = await sql`SELECT id FROM products WHERE id = ${id} LIMIT 1`;
+    const existing = await sql<{ id: string; name: string }[]>`SELECT id, name FROM products WHERE id = ${id} LIMIT 1`;
     if (existing.length === 0) return fail(c, 404, "NOT_FOUND", "Product not found.");
 
     try {
@@ -398,21 +406,26 @@ productRoutes.patch(
         }
         for (const v of body.variants ?? []) {
           if (v.id) {
+            // Existing variant: a blank SKU keeps the current one; a blank barcode clears it.
+            const sku = blankToNull(v.sku)?.toUpperCase() ?? null;
             await tx`
               UPDATE product_variants SET
                 size = ${v.size.trim()},
                 colour = ${v.colour?.trim() || null},
-                sku = ${v.sku.trim().toUpperCase()},
-                barcode = ${v.barcode?.trim().toLowerCase() || null},
+                sku = COALESCE(${sku}, sku),
+                barcode = ${blankToNull(v.barcode)?.toLowerCase() ?? null},
                 selling_price = ${v.sellingPrice ?? null},
                 reorder_level = ${v.reorderLevel ?? 0}
               WHERE id = ${v.id} AND product_id = ${id}
             `;
           } else {
+            // New variant added while editing: blank SKU/barcode → generate.
+            const sku = blankToNull(v.sku)?.toUpperCase() ?? generateSku(existing[0]!.name);
+            const barcode = blankToNull(v.barcode)?.toLowerCase() ?? generateBarcode();
             const rows = await tx<{ id: string }[]>`
               INSERT INTO product_variants (product_id, size, colour, sku, barcode, selling_price, reorder_level)
-              VALUES (${id}, ${v.size.trim()}, ${v.colour?.trim() || null}, ${v.sku.trim().toUpperCase()},
-                      ${v.barcode?.trim().toLowerCase() || null}, ${v.sellingPrice ?? null}, ${v.reorderLevel ?? 0})
+              VALUES (${id}, ${v.size.trim()}, ${v.colour?.trim() || null}, ${sku},
+                      ${barcode}, ${v.sellingPrice ?? null}, ${v.reorderLevel ?? 0})
               RETURNING id
             `;
             await tx`INSERT INTO inventory_balances (variant_id) VALUES (${rows[0]!.id}) ON CONFLICT (variant_id) DO NOTHING`;

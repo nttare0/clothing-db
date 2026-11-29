@@ -105,7 +105,6 @@ export function ProductForm({
     if (!name.trim()) errors.name = "Product name is required.";
     variants.forEach((v, i) => {
       if (!v.size.trim()) errors[`variant-${i}`] = "Size is required.";
-      else if (!v.sku.trim()) errors[`variant-${i}`] = "SKU is required.";
       else if (v.sellingPrice !== "" && Number.isNaN(Number(v.sellingPrice)))
         errors[`variant-${i}`] = "Price must be a number.";
       else if (v.sellingPrice !== "" && Number(v.sellingPrice) < 0)
@@ -225,7 +224,7 @@ export function ProductForm({
         <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
           <div>
             <CardTitle>Variants</CardTitle>
-            <CardDescription>One row per size/colour. SKU must be unique.</CardDescription>
+            <CardDescription>One row per size/colour. Leave SKU or barcode blank and we&rsquo;ll generate them for you (SKU like LINEN-X4T9Q2; a scannable in-store EAN-13 barcode).</CardDescription>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={addVariant}>
             <PlusIcon aria-hidden /> Add variant
@@ -248,19 +247,19 @@ export function ProductForm({
                   <Input id={`colour-${i}`} value={v.colour} onChange={(e) => updateVariant(i, { colour: e.target.value })} placeholder="Black" />
                 </div>
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-2">
-                  <Label htmlFor={`sku-${i}`}>SKU *</Label>
-                  <Input id={`sku-${i}`} value={v.sku} onChange={(e) => updateVariant(i, { sku: e.target.value })} placeholder="TEE-BLK-M" className="uppercase" autoCapitalize="characters" />
+                  <Label htmlFor={`sku-${i}`}>SKU <span className="font-normal text-muted-foreground">(optional — auto if blank)</span></Label>
+                  <Input id={`sku-${i}`} value={v.sku} onChange={(e) => updateVariant(i, { sku: e.target.value })} placeholder="Auto" className="uppercase" autoCapitalize="characters" />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
-                  <Label htmlFor={`barcode-${i}`}>Barcode</Label>
-                  <Input id={`barcode-${i}`} inputMode="numeric" value={v.barcode} onChange={(e) => updateVariant(i, { barcode: e.target.value })} placeholder="e.g. 6287001000001" />
+                  <Label htmlFor={`barcode-${i}`}>Barcode <span className="font-normal text-muted-foreground">(optional — auto if blank)</span></Label>
+                  <Input id={`barcode-${i}`} inputMode="numeric" value={v.barcode} onChange={(e) => updateVariant(i, { barcode: e.target.value })} placeholder="Auto" />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
                   <Label htmlFor={`price-${i}`}>Price (RWF)</Label>
                   <Input id={`price-${i}`} inputMode="numeric" value={v.sellingPrice} onChange={(e) => updateVariant(i, { sellingPrice: e.target.value.replace(/[^\d.]/g, "") })} placeholder="15000" />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:col-span-1">
-                  <Label htmlFor={`reorder-${i}`}>Reorder</Label>
+                  <Label htmlFor={`reorder-${i}`} title="Low-stock alert level">Reorder at</Label>
                   <Input id={`reorder-${i}`} inputMode="numeric" placeholder="0" value={v.reorderLevel} onChange={(e) => updateVariant(i, { reorderLevel: e.target.value.replace(/[^\d]/g, "") })} />
                 </div>
                 <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-12">
@@ -274,6 +273,10 @@ export function ProductForm({
               </li>
             ))}
           </ul>
+          <div className="grid gap-1 text-[11px] leading-snug text-muted-foreground">
+            <p><span className="font-semibold text-foreground">SKU &amp; barcode:</span> leave blank and we generate them — clearing a barcode on an existing row removes it; a blank SKU is always freshly generated.</p>
+            <p><span className="font-semibold text-foreground">Reorder at:</span> get a low-stock alert (bell + device) when sellable stock drops to this number. Sellable = on hand − reserved − damaged − quarantined. 0 means only alert at zero.</p>
+          </div>
         </CardContent>
       </Card>
 
