@@ -155,9 +155,15 @@ customerRoutes.get("/", requireAuth, requirePermission("customers.manage"), asyn
     { id: string; name: string | null; phone: string | null; email: string | null; notes: string | null; status: string; created_at: string; sales_total: string; sales_count: string }[]
   >`
     SELECT cu.id, cu.name, cu.phone, cu.email, cu.notes, cu.status, cu.created_at,
-           COALESCE((SELECT COUNT(*) FROM sales s WHERE s.customer_phone = cu.phone AND s.status = 'completed'), 0)::text AS sales_count,
-           COALESCE((SELECT SUM(s.total) FROM sales s WHERE s.customer_phone = cu.phone AND s.status = 'completed'), 0)::text AS sales_total
+           COALESCE(agg.sales_count, 0)::text AS sales_count,
+           COALESCE(agg.sales_total, 0)::text AS sales_total
     FROM customers cu
+    LEFT JOIN (
+      SELECT customer_phone, COUNT(*) AS sales_count, COALESCE(SUM(total), 0) AS sales_total
+      FROM sales
+      WHERE status = 'completed' AND customer_phone IS NOT NULL
+      GROUP BY customer_phone
+    ) agg ON agg.customer_phone = cu.phone
     WHERE (${includeArchived} OR cu.status = 'active')
       AND (${search === "" ? null : like}::text IS NULL
            OR lower(COALESCE(cu.name, '')) LIKE ${like}
