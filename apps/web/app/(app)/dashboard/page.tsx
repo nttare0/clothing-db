@@ -296,18 +296,24 @@ function TrendChart({ trend }: { trend: { date: string; total: number }[] }) {
           points={path}
         />
       </svg>
-      {/* Accessible tabular alternative for screen readers */}
-      <table className="sr-only">
-        <caption>Sales totals per day</caption>
-        <thead>
-          <tr><th scope="col">Date</th><th scope="col">Total</th></tr>
-        </thead>
-        <tbody>
-          {trend.map((t) => (
-            <tr key={t.date}><td>{t.date}</td><td>{t.total}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Accessible tabular alternative for screen readers.
+          The sr-only class goes on a plain div: a table cannot shrink below
+          its min-content size, so a 1px-tall sr-only table still lays out at
+          full height and inflates the document (phantom scroll, pushes the
+          sticky sidebar up). The wrapper clips the table instead. */}
+      <div className="sr-only">
+        <table>
+          <caption>Sales totals per day</caption>
+          <thead>
+            <tr><th scope="col">Date</th><th scope="col">Total</th></tr>
+          </thead>
+          <tbody>
+            {trend.map((t) => (
+              <tr key={t.date}><td>{t.date}</td><td>{t.total}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="flex justify-between text-[10px] text-muted-foreground">
         <span>{trend[0]?.date}</span>
         <span>{trend[trend.length - 1]?.date}</span>
