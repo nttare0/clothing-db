@@ -45,17 +45,26 @@ export function SignInForm() {
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === "LOCKED" || err.code === "RATE_LIMITED") {
+        if (err.code === "LOCKED") {
           const seconds = err.retryAfter ?? 60;
           setLockedUntil(Date.now() + seconds * 1000);
-          setError("Locked after 5 wrong passwords.");
+          setError("Too many wrong tries. Try again shortly.");
+        } else if (err.code === "RATE_LIMITED") {
+          setError("Too many tries. Wait a few minutes.");
         } else if (err.code === "INVALID_CREDENTIALS") {
-          setError(err.message);
+          const left = err.attemptsLeft;
+          setError(
+            left != null && left > 0
+              ? `Wrong email or password — ${left} ${left === 1 ? "try" : "tries"} left.`
+              : "Wrong email or password.",
+          );
+        } else if (err.code === "VALIDATION") {
+          setError("Enter your email/username and password.");
         } else {
-          setError(err.message || "Sign-in failed. Try again.");
+          setError(err.message || "Something went wrong. Try again.");
         }
       } else {
-        setError("We can't reach the server right now. Check your internet connection and try again.");
+        setError("Can't reach the server. Check your connection.");
       }
       setPending(false);
     }

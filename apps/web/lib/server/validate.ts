@@ -17,11 +17,14 @@ const FRIENDLY_PATHS: Record<string, string> = {
   categoryId: "Category",
   variantId: "Item",
   customerPhone: "Customer phone",
+  identifier: "Email or username",
+  password: "Password",
 };
 const FRIENDLY_MESSAGES: [RegExp, string][] = [
   [/expected array, received string/i, "tick or untick the methods you accept — it should be a list, not text."],
   [/expected number, received string/i, "enter a number."],
   [/invalid input/i, "check what you entered and try again."],
+  [/string must contain at least/i, "can't be empty."],
 ];
 
 export const validationHook = (result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }, c: Context): Response | void => {
