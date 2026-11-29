@@ -4,6 +4,7 @@ import { sql } from "../db";
 import { audit, fail, ok, requireAuth, requirePermission } from "../http";
 import { zValidator } from "@hono/zod-validator";
 import { hook, uuidLike } from "../validate";
+import { sendPushToAll } from "../push";
 
 export const stockRoutes = new Hono();
 
@@ -46,6 +47,7 @@ stockRoutes.post(
     const lines = [...merged.entries()].map(([variantId, v]) => ({ variantId, ...v }));
 
     try {
+      const lowStockAlerts: LowStockAlert[] = [];
       const purchaseId = await sql.begin(async (tx) => {
         // Lock balance rows in a stable order to avoid deadlocks between cashiers/receivers.
         const ids = lines.map((l) => l.variantId).sort();
@@ -121,12 +123,16 @@ stockRoutes.post(
                'purchase', ${purchaseId}, ${body.reason}, ${body.reference?.trim() || purchaseId})
           `;
 
-          await maybeLowStockAlert(tx, line.variantId);
+          const lowStock = await maybeLowStockAlert(tx, line.variantId);
+          if (lowStock) lowStockAlerts.push(lowStock);
         }
 
         return purchaseId;
       });
 
+      for (const alert of lowStockAlerts) {
+        await sendPushToAll(alert);
+      }
       await audit(user.id, "stock.receive", "purchase", purchaseId, {
         after: { items: lines.length, reason: body.reason, reference: body.reference ?? null },
         requestId: c.get("requestId"),
@@ -207,10 +213,12 @@ class StockError extends Error {
 
 // Accepts the postgres.js transaction handle (loosely typed: TransactionSql is a call-compatible subset).
 type SqlTransaction = import("postgres").TransactionSql<Record<string, never>>;
+export type LowStockAlert = { title: string; body: string; url: string; tag: string; severity: string };
+
 export async function maybeLowStockAlert(
   tx: SqlTransaction,
   variantId: string,
-): Promise<void> {
+): Promise<LowStockAlert | null> {
   const rows = await tx<
     { sellable: number; reorder_level: number; product_name: string; sku: string; size: string; colour: string | null }[]
   >`
@@ -223,21 +231,29 @@ export async function maybeLowStockAlert(
     WHERE v.id = ${variantId}
   `;
   const row = rows[0];
-  if (!row || row.sellable > row.reorder_level) return;
+  if (!row || row.sellable > row.reorder_level) return null;
 
   // Blueprint: do not repeatedly create identical low-stock alerts.
   const recent = await tx<{ count: string }[]>`
     SELECT COUNT(*)::text AS count FROM notifications
     WHERE type = 'low_stock' AND entity_id = ${variantId} AND created_at > now() - interval '7 days'
   `;
-  if (Number(recent[0]?.count ?? 0) > 0) return;
+  if (Number(recent[0]?.count ?? 0) > 0) return null;
 
   const label = row.colour ? `${row.size} / ${row.colour}` : row.size;
+  const alert: LowStockAlert = {
+    title: `${row.product_name} (${label}) is low on stock`,
+    body: `Sellable: ${row.sellable} · reorder level ${row.reorder_level} · SKU ${row.sku}`,
+    url: "/inventory?lowStock=1",
+    tag: `low-stock-${variantId}`,
+    severity: "warning",
+  };
   await tx`
     INSERT INTO notifications (type, severity, title, body, action_href, action_label, entity_type, entity_id)
     VALUES ('low_stock', 'warning',
-            ${`${row.product_name} (${label}) is low on stock`},
-            ${`Sellable: ${row.sellable} · reorder level ${row.reorder_level} · SKU ${row.sku}`},
-            ${'/inventory?lowStock=1'}, 'Open inventory', 'variant', ${variantId})
+            ${alert.title},
+            ${alert.body},
+            ${alert.url}, 'Open inventory', 'variant', ${variantId})
   `;
+  return alert;
 }
