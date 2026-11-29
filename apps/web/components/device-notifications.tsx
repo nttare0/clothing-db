@@ -4,27 +4,12 @@ import { useEffect, useState } from "react";
 import { BellRingIcon, BellOffIcon, SendIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
+import { pushSupported, subscribeThisDevice } from "@/lib/push-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type PushStatus = { configured: boolean; subscriptions: number };
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const output = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) output[i] = rawData.charCodeAt(i);
-  return output;
-}
-
-function browserSubscriptionKey(sub: PushSubscription, name: "p256dh" | "auth"): string {
-  const keys = sub.toJSON().keys as Record<string, string | undefined> | undefined;
-  const value = keys?.[name];
-  if (!value) throw new Error("Subscription keys are missing in this browser.");
-  return value;
-}
 
 /**
  * Opt this device in/out of push notifications (low-stock alerts land on the
@@ -43,12 +28,7 @@ export function DeviceNotifications() {
     (async () => {
       // Defer past hydration so capability detection never renders differently on server vs client.
       await Promise.resolve();
-      const can =
-        typeof window !== "undefined" &&
-        window.isSecureContext &&
-        "serviceWorker" in navigator &&
-        "PushManager" in window &&
-        "Notification" in window;
+      const can = pushSupported();
       if (cancelled) return;
       setSupported(can);
       if (!can) return;
@@ -75,27 +55,13 @@ export function DeviceNotifications() {
   async function enable() {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.register("/sw.js");
       const granted = await Notification.requestPermission();
       setPermission(granted);
       if (granted !== "granted") {
         toast.error("Notifications are blocked. Allow notifications for ClothFlow in your browser settings, then try again.");
         return;
       }
-      const { publicKey } = await api<{ publicKey: string }>("/push/public-key");
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
-      });
-      await api("/push/subscribe", {
-        method: "POST",
-        body: {
-          endpoint: sub.endpoint,
-          p256dh: browserSubscriptionKey(sub, "p256dh"),
-          auth: browserSubscriptionKey(sub, "auth"),
-          userAgent: navigator.userAgent.slice(0, 300),
-        },
-      });
+      await subscribeThisDevice();
       setEnabled(true);
       toast.success("Device notifications enabled", { description: "Low-stock alerts will reach this device." });
     } catch (err) {
@@ -152,7 +118,7 @@ export function DeviceNotifications() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><BellRingIcon className="size-4" aria-hidden /> Device notifications</CardTitle>
-        <CardDescription>Get low-stock alerts on this phone or computer, even when ClothFlow is closed. Each device is opted in separately.</CardDescription>
+        <CardDescription>Get low-stock alerts on this phone or computer, even when ClothFlow is closed. Devices opt in automatically — ClothFlow asks once, then keeps it on. You can turn it off here anytime.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {supported === null || (supported && configured === null) ? (

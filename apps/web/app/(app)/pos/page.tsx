@@ -14,7 +14,7 @@ import {
   ChevronRightIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, ApiError, formatRWF, formatDateTime } from "@/lib/api";
+import { api, ApiError, formatRWF } from "@/lib/api";
 import { normalizePhone } from "@/lib/phone";
 import { PhoneInput } from "@/components/phone-input";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ErrorAlert } from "@/components/state";
 import { SearchInput } from "@/components/search-input";
+import { ReceiptCard } from "@/components/receipt";
 
 type SearchResult = {
   variantId: string;
@@ -277,41 +278,13 @@ export default function PosPage() {
   /* ---------- done step ---------- */
   if (step === "done" && sale) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-4 pt-8 sm:p-6 receipt-page">
+      <div className="receipt-page mx-auto flex w-full max-w-md flex-col gap-4 p-4 pt-8 sm:p-6">
         <div className="flex flex-col items-center gap-2 text-center print:hidden">
           <CircleCheckIcon className="size-12 text-emerald-600" aria-hidden />
           <h1 className="text-xl font-semibold">Sale complete</h1>
           <p className="text-sm text-muted-foreground">Receipt {sale.receiptNumber}</p>
         </div>
-        <Card>
-          <CardContent className="flex flex-col gap-3 pt-2 font-mono text-sm">
-            <div className="text-center">
-              <p className="text-base font-bold">ClothFlow</p>
-              <p className="text-xs">Receipt {sale.receiptNumber}</p>
-              <p className="text-xs">{formatDateTime(sale.completedAt)}</p>
-            </div>
-            <div className="border-t border-dashed border-border pt-2">
-              {sale.items.map((item, i) => (
-                <div key={i} className="flex justify-between gap-2">
-                  <span>{item.quantity} × {item.label}</span>
-                  <span>{formatRWF(item.quantity * item.unitPrice)}</span>
-                </div>
-              ))}
-            </div>
-            <div className="border-t border-dashed border-border pt-2">
-              <div className="flex justify-between"><span>Subtotal</span><span>{formatRWF(sale.subtotal)}</span></div>
-              {sale.discountTotal > 0 ? <div className="flex justify-between"><span>Discount</span><span>-{formatRWF(sale.discountTotal)}</span></div> : null}
-              <div className="flex justify-between font-bold"><span>Total</span><span>{formatRWF(sale.total)}</span></div>
-              {sale.payments.map((p, i) => (
-                <div key={i} className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="min-w-0 truncate" title={p.reference ? `${METHODS.find((m) => m.id === p.method)?.label ?? p.method} · ${p.reference}` : undefined}>{METHODS.find((m) => m.id === p.method)?.label ?? p.method}{p.reference ? ` · ${p.reference}` : ""}</span>
-                  <span className="shrink-0">{formatRWF(p.amount)}</span>
-                </div>
-              ))}
-              {sale.changeDue > 0 ? <div className="flex justify-between"><span>Change due</span><span>{formatRWF(sale.changeDue)}</span></div> : null}
-            </div>
-          </CardContent>
-        </Card>
+        <ReceiptCard sale={sale} />
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center print:hidden">
           <Button variant="outline" onClick={() => window.print()}>
             <PrinterIcon aria-hidden /> Print receipt
