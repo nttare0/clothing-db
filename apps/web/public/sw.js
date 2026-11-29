@@ -55,3 +55,44 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// ---------- Device notifications (Web Push) ----------
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "ClothFlow", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "ClothFlow";
+  const options = {
+    body: data.body || "",
+    tag: data.tag || "clothflow",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    data: { url: data.url || "/notifications" },
+    renotify: false,
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "/notifications";
+  event.waitUntil(
+    (async () => {
+      const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of all) {
+        if (!client.url.startsWith(self.location.origin)) continue;
+        if ("focus" in client) {
+          await client.focus();
+          if ("navigate" in client) {
+            try { await client.navigate(target); } catch { /* same-tab navigate not supported everywhere */ }
+          }
+          return;
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});

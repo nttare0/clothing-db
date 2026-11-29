@@ -4,7 +4,8 @@ import { sql } from "../db";
 import { audit, fail, ok, requireAuth, requirePermission } from "../http";
 import { zValidator } from "@hono/zod-validator";
 import { hook, uuidLike } from "../validate";
-import { maybeLowStockAlert } from "./stock";
+import { maybeLowStockAlert, type LowStockAlert } from "./stock";
+import { sendPushToAll } from "../push";
 
 export const salesRoutes = new Hono();
 
@@ -80,6 +81,7 @@ salesRoutes.post(
     const lines = [...qtyByVariant.entries()].map(([variantId, quantity]) => ({ variantId, quantity }));
 
     try {
+      const lowStockAlerts: LowStockAlert[] = [];
       const sale = await sql.begin(async (tx) => {
         const ids = lines.map((l) => l.variantId).sort();
 
@@ -206,7 +208,8 @@ salesRoutes.post(
               (${item.variantId}, ${user.id}, 'SALE', ${-item.quantity}, ${item.priorOnHand}, ${after},
                'sale', ${saleRow.id}, 'sale', ${receiptNumber})
           `;
-          await maybeLowStockAlert(tx, item.variantId);
+          const lowStock = await maybeLowStockAlert(tx, item.variantId);
+          if (lowStock) lowStockAlerts.push(lowStock);
         }
 
         for (const payment of body.payments.filter((p) => p.amount > 0)) {
@@ -219,6 +222,9 @@ salesRoutes.post(
         return { saleRow, computed, receiptNumber, subtotal, discount, total, changeDue };
       });
 
+      for (const alert of lowStockAlerts) {
+        await sendPushToAll(alert);
+      }
       const payload = await fetchSaleById(sale.saleRow.id);
       await audit(user.id, "sale.complete", "sale", sale.saleRow.id, {
         after: { receiptNumber: sale.receiptNumber, total: sale.total },

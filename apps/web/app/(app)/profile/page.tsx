@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorAlert } from "@/components/state";
+import { DeviceNotifications } from "@/components/device-notifications";
 
 type Me = {
   id: string;
@@ -162,6 +163,8 @@ export default function ProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+      <DeviceNotifications />
 
       <Card>
         <CardHeader>
