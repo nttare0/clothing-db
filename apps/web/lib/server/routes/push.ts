@@ -24,6 +24,33 @@ pushRoutes.get("/status", requireAuth, async (c) => {
   return ok(c, { configured: pushConfigured(), subscriptions: Number(rows[0]?.n ?? 0) });
 });
 
+/** Rough, human-readable label for the device an alert is going to. */
+function summarizeUserAgent(ua?: string | null): string {
+  if (!ua) return "A device";
+  const s = ua.toLowerCase();
+  const browser = s.includes("edg/")
+    ? "Edge"
+    : s.includes("firefox/")
+      ? "Firefox"
+      : s.includes("chrome/")
+        ? "Chrome"
+        : s.includes("safari/") && !s.includes("chrome/")
+          ? "Safari"
+          : "A browser";
+  const os = /iphone|ipad|ipod/.test(s)
+    ? "iPhone/iPad"
+    : s.includes("android")
+      ? "Android"
+      : /windows/.test(s)
+        ? "Windows"
+        : /mac os x/.test(s)
+          ? "Mac"
+          : /linux|cros/.test(s)
+            ? "Linux"
+            : null;
+  return os ? `${browser} on ${os}` : browser;
+}
+
 const subscribeBody = z.object({
   endpoint: z.string().url().max(2048).refine((v) => v.startsWith("https://"), "Subscription endpoint must be https."),
   p256dh: z.string().min(1).max(512),
@@ -45,7 +72,9 @@ pushRoutes.post("/subscribe", requireAuth, zValidator("json", subscribeBody, hoo
       user_agent = EXCLUDED.user_agent,
       failed_at = NULL
   `;
-  await audit(user.id, "push.subscribe", "push_subscription", null, { after: { endpoint: body.endpoint.slice(-60) }, requestId: c.get("requestId") });
+  // Never log the push endpoint itself — it grants push access to this device.
+  // A rough "browser on OS" label is enough for staff reading the log.
+  await audit(user.id, "push.subscribe", "push_subscription", null, { after: { device: summarizeUserAgent(body.userAgent) }, requestId: c.get("requestId") });
   return ok(c, { ok: true }, 201);
 });
 
