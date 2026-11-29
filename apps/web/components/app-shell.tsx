@@ -115,6 +115,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/audit-logs": "Audit log",
   "/export": "Export data",
   "/notifications": "Notifications",
+  "/help": "Help",
   "/profile": "My profile",
 };
 
