@@ -44,14 +44,14 @@ authRoutes.post(
 
     // IP throttling first — stops password-guessing across many accounts at once.
     if (!rateLimit(`signin-ip:${ip}`, 30, 15 * 60_000)) {
-      return fail(c, 429, "RATE_LIMITED", "Too many sign-in attempts. Wait a few minutes and try again.");
+      return fail(c, 429, "RATE_LIMITED", "Too many tries. Wait a few minutes.");
     }
 
     // Account lockout: 5 wrong passwords locks this account for 60 seconds.
     const lockSeconds = signinLockSeconds(key);
     if (lockSeconds !== null) {
       return c.json(
-        { error: { code: "LOCKED", message: `Too many wrong passwords. Try again in ${lockSeconds} seconds.`, requestId: c.get("requestId"), retryAfter: lockSeconds } },
+        { error: { code: "LOCKED", message: `Too many wrong tries. Try again in ${lockSeconds}s.`, requestId: c.get("requestId"), retryAfter: lockSeconds } },
         429,
       );
     }
@@ -77,12 +77,12 @@ authRoutes.post(
       const failure = recordSigninFailure(key);
       if (failure.blocked) {
         return c.json(
-          { error: { code: "LOCKED", message: `Too many wrong passwords. Try again in ${failure.retryAfter} seconds.`, requestId: c.get("requestId"), retryAfter: failure.retryAfter } },
+          { error: { code: "LOCKED", message: `Too many wrong tries. Try again in ${failure.retryAfter}s.`, requestId: c.get("requestId"), retryAfter: failure.retryAfter } },
           429,
         );
       }
       return c.json(
-        { error: { code: "INVALID_CREDENTIALS", message: `Invalid email/username or password. ${failure.remaining} attempt${failure.remaining === 1 ? "" : "s"} left before a 1-minute lock.`, requestId: c.get("requestId"), attemptsLeft: failure.remaining } },
+        { error: { code: "INVALID_CREDENTIALS", message: `Wrong email or password — ${failure.remaining} ${failure.remaining === 1 ? "try" : "tries"} left.`, requestId: c.get("requestId"), attemptsLeft: failure.remaining } },
         400,
       );
     }
