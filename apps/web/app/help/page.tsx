@@ -9,13 +9,16 @@ import {
   WifiOffIcon,
   ShieldCheckIcon,
   CircleHelpIcon,
+  FileTextIcon,
+  DownloadIcon,
+  BookOpenIcon,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Help",
   description:
-    "Short answers for everyday ClothFlow tasks: ringing up sales, receiving stock, adding products, reading the stock ledger, printing receipts, working offline and managing your account.",
+    "Short answers for everyday ClothFlow tasks plus the full Store Operations Manual (PDF): ringing up sales, receiving stock, adding products, reading the stock ledger, printing receipts, working offline and managing your account.",
   robots: { index: true, follow: true },
 };
 
@@ -109,6 +112,40 @@ export default function HelpPage() {
           <p className="text-sm text-muted-foreground">Short answers for the tasks you do every day.</p>
         </div>
       </div>
+
+      <Card className="border-primary/30 bg-primary/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <FileTextIcon className="size-4 text-primary" aria-hidden />
+            Store Operations Manual
+          </CardTitle>
+          <CardDescription>
+            The full manual for new staff: every screen and operation in the right order — first sign-in, first-day
+            setup, daily selling, stock work, returns, reports, troubleshooting and the owner checklists. About 12 pages,
+            no store data, safe to print for the till.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-3">
+          <a
+            href="/help/ClothFlow-Store-Operations-Manual.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <BookOpenIcon className="size-4" aria-hidden />
+            View manual
+          </a>
+          <a
+            href="/help/ClothFlow-Store-Operations-Manual.pdf"
+            download="ClothFlow-Store-Operations-Manual.pdf"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <DownloadIcon className="size-4" aria-hidden />
+            Download PDF
+          </a>
+          <span className="text-xs text-muted-foreground">PDF · updated November 2026 · no store data</span>
+        </CardContent>
+      </Card>
 
       <div className="flex flex-col gap-4">
         {TOPICS.map((topic) => (
