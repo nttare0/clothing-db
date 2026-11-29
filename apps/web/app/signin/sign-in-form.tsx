@@ -9,6 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
+const LOCK_STORAGE_KEY = "clothflow_signin_lock";
+const lockKeyFor = (value: string) => value.trim().toLowerCase();
+const storage = () => (typeof window === "undefined" ? null : window.localStorage);
+
 export function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -21,14 +25,51 @@ export function SignInForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [lockedId, setLockedId] = useState<string | null>(null);
   const [lockRemaining, setLockRemaining] = useState(0);
+  // The lock belongs to the account it was issued for — typing a different
+  // identifier unlocks the form (the server checks each account independently).
+  const lockActive = lockedUntil !== null && lockedId === lockKeyFor(identifier);
+
+  // Re-arm a server lock that is still running (e.g. after a page reload),
+  // so reloading is not a way to slip past the pause.
+  useEffect(() => {
+    try {
+      const store = storage();
+      const raw = store?.getItem(LOCK_STORAGE_KEY);
+      if (!store || !raw) return;
+      const rec = JSON.parse(raw) as { id?: unknown; until?: unknown };
+      if (typeof rec.id === "string" && typeof rec.until === "number" && rec.until > Date.now()) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring persisted external state on mount
+        setIdentifier(rec.id);
+        setLockedId(rec.id);
+        setLockedUntil(rec.until);
+      } else {
+        store.removeItem(LOCK_STORAGE_KEY);
+      }
+    } catch {
+      try {
+        storage()?.removeItem(LOCK_STORAGE_KEY);
+      } catch {
+        /* storage unavailable — the server still enforces the lock */
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (lockedUntil === null) return;
     const tick = () => {
       const remaining = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
       setLockRemaining(remaining);
-      if (remaining === 0) setLockedUntil(null);
+      if (remaining === 0) {
+        setLockedUntil(null);
+        setLockedId(null);
+        try {
+          storage()?.removeItem(LOCK_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      }
     };
     tick();
     const id = setInterval(tick, 1000);
@@ -41,14 +82,27 @@ export function SignInForm() {
     setPending(true);
     try {
       await api("/auth/signin", { method: "POST", body: { identifier, password } });
+      try {
+        storage()?.removeItem(LOCK_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
       router.replace(next);
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "LOCKED") {
           const seconds = err.retryAfter ?? 60;
-          setLockedUntil(Date.now() + seconds * 1000);
-          setError("Too many wrong tries. Try again shortly.");
+          const id = lockKeyFor(identifier);
+          const until = Date.now() + seconds * 1000;
+          setLockedUntil(until);
+          setLockedId(id);
+          try {
+            storage()?.setItem(LOCK_STORAGE_KEY, JSON.stringify({ id, until }));
+          } catch {
+            /* storage unavailable — the server still enforces the lock */
+          }
+          // No error box during the countdown — the button already shows the timer.
         } else if (err.code === "RATE_LIMITED") {
           setError("Too many tries. Wait a few minutes.");
         } else if (err.code === "INVALID_CREDENTIALS") {
@@ -128,19 +182,14 @@ export function SignInForm() {
               </div>
             </div>
 
-            {error ? (
+            {error && !lockActive ? (
               <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                 <p>{error}</p>
-                {lockedUntil !== null ? (
-                  <p className="mt-1 font-semibold tabular-nums" aria-live="polite">
-                    Trying again in {lockRemaining}s…
-                  </p>
-                ) : null}
               </div>
             ) : null}
 
-            <Button type="submit" size="lg" disabled={pending || lockedUntil !== null} className="w-full">
-              {lockedUntil !== null ? `Locked (${lockRemaining}s)` : pending ? "Signing in…" : "Sign in"}
+            <Button type="submit" size="lg" disabled={pending || lockActive} className="w-full tabular-nums">
+              {lockActive ? `Locked (${lockRemaining}s)` : pending ? "Signing in…" : "Sign in"}
             </Button>
 
             <a
