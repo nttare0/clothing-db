@@ -64,6 +64,7 @@ export function humanizeToken(token: string): string {
 }
 
 const MONEY_KEY = /(total|amount|cost|price|refund|balance)$/i;
+const SENSITIVE_VALUE_KEY = /^(endpoint|p256dh|auth|token|token_hash|tokenHash|password|password_hash|passwordHash|secret|api_key|apiKey|authorization|cookie|vapid_private_key)$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 function looksLikeDate(value: string): boolean {
@@ -81,6 +82,12 @@ export function formatFieldValue(key: string, value: unknown): string {
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (trimmed === "") return "—";
+    // Credential-ish values (device push addresses, keys, tokens) are never
+    // shown raw — staff don't need them and they grant access.
+    if (/pass(word)?|hash|secret/i.test(key)) return "Hidden";
+    if (SENSITIVE_VALUE_KEY.test(key)) {
+      return trimmed.length > 6 ? `Hidden (…${trimmed.slice(-6)})` : "Hidden";
+    }
     if (MONEY_KEY.test(key) && !Number.isNaN(Number(trimmed))) return formatRWF(Number(trimmed));
     if (looksLikeDate(trimmed)) {
       const parsed = new Date(trimmed);
@@ -93,6 +100,10 @@ export function formatFieldValue(key: string, value: unknown): string {
     if (!/\s/.test(trimmed) && trimmed.length <= 24 && /^[a-z0-9_.-]+$/i.test(trimmed) && !looksLikeDate(trimmed)) {
       return humanizeToken(trimmed);
     }
+    // Long opaque single-word strings (URLs, tokens, keys) are noise in a
+    // diff — cap them. Anything with spaces is prose (address, notes) and
+    // stays fully readable.
+    if (trimmed.length > 60 && !/\s/.test(trimmed)) return `${trimmed.slice(0, 57)}…`;
     return trimmed;
   }
   if (Array.isArray(value)) {
@@ -135,6 +146,11 @@ export function formatFieldLabel(key: string): string {
     movementId: "Adjustment ID",
     countId: "Count ID",
     saleId: "Sale ID",
+    endpoint: "Device push address",
+    p256dh: "Subscription key",
+    auth: "Subscription secret",
+    userAgent: "Device",
+    device: "Device",
   };
   if (SPECIAL[key]) return SPECIAL[key];
   if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(key)) return humanizeToken(key.replace(/_/g, " "));
@@ -340,8 +356,12 @@ export function auditSummary(row: AuditRecord): string | null {
       return "Demo rows cleared from the store";
     case "db.reset_requested":
       return "A full database reset was requested";
-    case "push.subscribe":
-      return "A device was subscribed to alerts";
+    case "push.subscribe": {
+      const device = after ? str(pick(after, "device")) : "";
+      return device && device !== "A device"
+        ? `${device} was set up to receive alerts`
+        : "A device was set up to receive alerts";
+    }
     default: {
       if (after) {
         const keys = Object.keys(after);

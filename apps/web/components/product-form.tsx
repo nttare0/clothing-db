@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorAlert } from "@/components/state";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "One size"];
@@ -221,14 +221,14 @@ export function ProductForm({
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-          <div>
-            <CardTitle>Variants</CardTitle>
-            <CardDescription>One row per size/colour. Leave SKU or barcode blank and we&rsquo;ll generate them for you (SKU like LINEN-X4T9Q2; a scannable in-store EAN-13 barcode).</CardDescription>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={addVariant}>
-            <PlusIcon aria-hidden /> Add variant
-          </Button>
+        <CardHeader>
+          <CardTitle>Variants</CardTitle>
+          <CardDescription>One row per size/colour. Leave SKU or barcode blank and we&rsquo;ll generate them for you (SKU like LINEN-X4T9Q2; a scannable in-store EAN-13 barcode).</CardDescription>
+          <CardAction>
+            <Button type="button" variant="outline" size="sm" onClick={addVariant}>
+              <PlusIcon aria-hidden /> Add variant
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {fieldErrors.variants ? <p role="alert" className="text-sm text-destructive">{fieldErrors.variants}</p> : null}
@@ -246,19 +246,19 @@ export function ProductForm({
                   <Label htmlFor={`colour-${i}`}>Colour</Label>
                   <Input id={`colour-${i}`} value={v.colour} onChange={(e) => updateVariant(i, { colour: e.target.value })} placeholder="Black" />
                 </div>
-                <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-2">
-                  <Label htmlFor={`sku-${i}`}>SKU <span className="font-normal text-muted-foreground">(optional — auto if blank)</span></Label>
-                  <Input id={`sku-${i}`} value={v.sku} onChange={(e) => updateVariant(i, { sku: e.target.value })} placeholder="Auto" className="uppercase" autoCapitalize="characters" />
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <Label htmlFor={`sku-${i}`}>SKU</Label>
+                  <Input id={`sku-${i}`} value={v.sku} onChange={(e) => updateVariant(i, { sku: e.target.value.toUpperCase() })} placeholder="Auto" autoCapitalize="characters" />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
-                  <Label htmlFor={`barcode-${i}`}>Barcode <span className="font-normal text-muted-foreground">(optional — auto if blank)</span></Label>
+                  <Label htmlFor={`barcode-${i}`}>Barcode</Label>
                   <Input id={`barcode-${i}`} inputMode="numeric" value={v.barcode} onChange={(e) => updateVariant(i, { barcode: e.target.value })} placeholder="Auto" />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
                   <Label htmlFor={`price-${i}`}>Price (RWF)</Label>
                   <Input id={`price-${i}`} inputMode="numeric" value={v.sellingPrice} onChange={(e) => updateVariant(i, { sellingPrice: e.target.value.replace(/[^\d.]/g, "") })} placeholder="15000" />
                 </div>
-                <div className="flex flex-col gap-1.5 sm:col-span-1">
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
                   <Label htmlFor={`reorder-${i}`} title="Low-stock alert level">Reorder at</Label>
                   <Input id={`reorder-${i}`} inputMode="numeric" placeholder="0" value={v.reorderLevel} onChange={(e) => updateVariant(i, { reorderLevel: e.target.value.replace(/[^\d]/g, "") })} />
                 </div>
