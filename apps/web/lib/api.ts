@@ -71,9 +71,12 @@ export async function api<T>(
     if (cached !== undefined) return cached as T;
   }
 
-  // A request that never answers must not spin forever: fail fast with a
-  // retryable error (the caller shows an alert instead of an endless loader).
-  const TIMEOUT_MS = 15_000;
+  // A request that never answers must not spin forever: fail with a
+  // retryable error instead. 25s sits above the server function's 20s cap
+  // (app/api/[...path]/route.ts maxDuration), so a slow-but-answering request —
+  // or the server's own honest 500 + requestId — reaches the UI before the
+  // client gives up. This is a safety net, not a latency target.
+  const TIMEOUT_MS = 25_000;
 
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
