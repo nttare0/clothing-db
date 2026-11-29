@@ -21,10 +21,14 @@ function getClient(): Sql {
     client = postgres(connectionString, {
       ssl: sslDisabled ? false : "require",
       prepare: false,
-      // Serverless: one connection per invocation — Supabase's transaction
-      // pooler multiplexes many clients onto few server connections, and each
-      // lambda only ever runs one query at a time per invocation anyway.
-      max: 1,
+      // Serverless: keep the pool tiny — each invocation only needs a few
+      // connections. The dashboard fires ~6 queries at once; with max:1 they
+      // serialized onto a single socket, and over the iad1 -> eu-central-1
+      // route that silently ate the whole request budget (client aborts at
+      // 15s, so users saw "ClothFlow is taking too long to answer"). Four
+      // connections still stay well inside Supavisor's limits while letting
+      // the dashboard's Promise.all actually overlap.
+      max: 4,
       idle_timeout: 20,
       // Serverless lambdas get frozen between invocations — timers don't run,
       // so an idle socket can sit half-dead for minutes and get hung on next

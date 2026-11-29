@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 // Bound the function: a hung query or pooler wait can't run for minutes
 // holding a pooled connection hostage — it dies fast and the client fails fast too.
 export const maxDuration = 20;
-// Run the API in Frankfurt, next to the Supabase database (eu-central-1).
-// The default region (iad1) made every query a transatlantic round trip.
-export const preferredRegion = "fra1";
-
+// NOTE: 'preferredRegion' is deprecated/ignored in Next 16 (build warns).
+// vercel.json requests fra1 for functions, but on the Hobby plan functions
+// run in the project default region (iad1). The iad1 -> Supabase eu-central-1
+// RTT is why the dashboard parallelizes its queries (see db.ts max:4).
 const app = createApp();
 const serve = (req: Request) => app.fetch(req);
 
