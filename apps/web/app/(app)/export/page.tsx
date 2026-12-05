@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DownloadIcon, DatabaseIcon, CheckSquareIcon, SquareIcon } from "lucide-react";
+import { DownloadIcon, DatabaseIcon, CheckSquareIcon, SquareIcon, FileTextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RoleGate } from "@/components/role-gate";
@@ -88,8 +88,12 @@ export default function ExportPage() {
     setSelected(on ? new Set(ALL_TABLE_IDS) : new Set());
   }
 
-  const downloadUrl = useMemo(
-    () => (everything ? "/api/export" : `/api/export?tables=${[...selected].join(",")}`),
+  const pdfUrl = useMemo(
+    () => (everything ? "/api/export?format=pdf" : `/api/export?format=pdf&tables=${[...selected].join(",")}`),
+    [everything, selected],
+  );
+  const jsonUrl = useMemo(
+    () => (everything ? "/api/export?format=json" : `/api/export?format=json&tables=${[...selected].join(",")}`),
     [everything, selected],
   );
 
@@ -99,7 +103,7 @@ export default function ExportPage() {
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-2xl"><DatabaseIcon className="size-6" aria-hidden /> Export data</h1>
           <p className="text-sm text-muted-foreground">
-            Download the store data as a JSON file — everything, or just the datasets you tick. Sessions, password hashes and reset codes are never exported.
+            Download the store data as a formatted PDF business document or a structured JSON file. Sessions, password hashes and reset codes are never exported.
           </p>
         </div>
 
@@ -155,11 +159,16 @@ export default function ExportPage() {
         <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-xs text-muted-foreground">
             <p className="font-medium text-foreground">{everything ? "Full export" : `${selectedCount} dataset${selectedCount === 1 ? "" : "s"}`}</p>
-            <p>A single .json file. Large stores can take a while — keep the tab open until the download starts.</p>
+            <p>Choose PDF for a shareable business document, or structured JSON for records and backups.</p>
           </div>
-          <Button size="lg" disabled={selectedCount === 0} onClick={() => window.location.assign(downloadUrl)}>
-            <DownloadIcon aria-hidden /> Download data
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="lg" disabled={selectedCount === 0} onClick={() => window.location.assign(pdfUrl)}>
+              <FileTextIcon aria-hidden /> Download PDF
+            </Button>
+            <Button size="lg" variant="outline" disabled={selectedCount === 0} onClick={() => window.location.assign(jsonUrl)}>
+              <DownloadIcon aria-hidden /> Download JSON
+            </Button>
+          </div>
         </div>
       </div>
     </RoleGate>
