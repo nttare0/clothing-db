@@ -37,7 +37,7 @@ import { DeviceNotificationsAuto } from "@/components/device-notifications-auto"
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useOnline } from "@/lib/use-online";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 
 type NavItem = {
   label: string;
@@ -326,9 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title="Open your profile"
               className="flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Avatar className="size-7">
-                <AvatarFallback className="text-[11px] font-semibold">{initials || "S"}</AvatarFallback>
-              </Avatar>
+              <UserAvatar seed={me?.id || me?.email || "clothflow"} name={me?.name} size={28} className="rounded-full" />
               <span className="hidden max-w-32 truncate md:inline">{me?.name ?? "Staff"}</span>
             </Link>
           </div>
