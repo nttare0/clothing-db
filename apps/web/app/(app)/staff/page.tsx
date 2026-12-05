@@ -71,6 +71,7 @@ export default function StaffPage() {
   const [pending, setPending] = useState(false);
   // Temporary password is shown once — in this dedicated dialog, never silently swallowed.
   const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [otpDialog, setOtpDialog] = useState<{ otp: string; name: string; email: string; expiresInMinutes: number } | null>(null);
   const [tempUsername, setTempUsername] = useState<string | null>(null);
   const [tempForName, setTempForName] = useState<string | null>(null);
   const [switchFor, setSwitchFor] = useState<StaffMember | null>(null);
@@ -304,6 +305,24 @@ export default function StaffPage() {
                         ) : null}
                         <Button variant="ghost" size="icon-sm" aria-label="Reset password" title="Reset password" onClick={() => setConfirm({ user: u, action: "reset" })}><KeyRoundIcon /></Button>
                         {u.status === "active" ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            title="Generate 6-digit reset OTP"
+                            onClick={async () => {
+                              try {
+                                const r = await api<{ otp: string; expiresInMinutes: number; email: string; name: string | null }>(`/staff/${u.id}/reset-otp`, { method: "POST" });
+                                setOtpDialog({ otp: r.otp, name: r.name ?? u.name, email: r.email, expiresInMinutes: r.expiresInMinutes });
+                              } catch (err) {
+                                toast.error(err instanceof ApiError ? err.message : "Could not generate OTP.");
+                              }
+                            }}
+                          >
+                            OTP
+                          </Button>
+                        ) : null}
+                        {u.status === "active" ? (
                           <Button variant="ghost" size="icon-sm" aria-label="Deactivate" title="Deactivate" onClick={() => setConfirm({ user: u, action: "deactivate" })}><UserXIcon /></Button>
                         ) : (
                           <Button variant="ghost" size="icon-sm" aria-label="Reactivate" title="Reactivate" onClick={() => setConfirm({ user: u, action: "activate" })}><UserCheckIcon /></Button>
@@ -452,6 +471,35 @@ export default function StaffPage() {
         />
 
         {/* Confirmation dialog */}
+        <Dialog open={otpDialog !== null} onOpenChange={(open) => { if (!open) setOtpDialog(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>One-time reset code for {otpDialog?.name}</DialogTitle>
+              <DialogDescription>
+                Give this 6-digit code to <strong>{otpDialog?.email}</strong>. It expires in {otpDialog?.expiresInMinutes ?? 15} minutes and can be used once on the forgot-password page.
+              </DialogDescription>
+            </DialogHeader>
+            {otpDialog ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2.5">
+                <code className="text-lg font-bold tracking-widest tabular-nums">{otpDialog.otp}</code>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(otpDialog.otp);
+                    toast.success("Copied OTP");
+                  }}
+                >
+                  Copy
+                </Button>
+              </div>
+            ) : null}
+            <DialogFooter>
+              <Button onClick={() => setOtpDialog(null)}>Done</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <Dialog open={confirm !== null} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
           <DialogContent>
             <DialogHeader>
