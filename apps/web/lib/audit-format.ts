@@ -196,6 +196,7 @@ const CATALOG: Record<string, CatalogEntry> = {
   "staff.reset_password": { label: "Reset staff password", icon: KeyRound, area: "staff", tone: "warn" },
   "staff.impersonate_start": { label: "Signed in as staff member", icon: LogIn, area: "staff", tone: "warn" },
   "staff.impersonate_stop": { label: "Returned to owner account", icon: LogOut, area: "staff", tone: "default" },
+  "auth.login": { label: "Signed in", icon: LogIn, area: "staff", tone: "default" },
   "auth.change_password": { label: "Changed own password", icon: KeyRound, area: "staff", tone: "default" },
   "auth.reset_password": { label: "Reset password", icon: KeyRound, area: "staff", tone: "default" },
 
