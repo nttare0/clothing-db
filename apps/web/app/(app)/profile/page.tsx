@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorAlert } from "@/components/state";
@@ -115,9 +115,7 @@ export default function ProfilePage() {
           <CardTitle>Account</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center gap-4">
-          <Avatar className="size-16">
-            <AvatarFallback className="text-lg font-semibold">{initials || "S"}</AvatarFallback>
-          </Avatar>
+          <UserAvatar seed={me?.id || me?.email || "clothflow"} name={me?.name} size={64} className="rounded-full" />
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-base font-semibold">
               {me?.name ?? "Staff account"}
