@@ -111,6 +111,17 @@ export function isUuid(value: string): boolean {
 }
 
 // ---------- Products ----------
+async function getLowStockDefault(db: typeof sql): Promise<number> {
+  try {
+    const rows = await db<{ value: unknown }[]>`SELECT value FROM settings WHERE key = 'low_stock_default' LIMIT 1`;
+    const n = Number(rows[0]?.value);
+    if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+  } catch {
+    // fallback
+  }
+  return 5;
+}
+
 export const productRoutes = new Hono();
 
 const variantInput = z.object({
@@ -345,6 +356,7 @@ productRoutes.post(
         `;
         const productId = productRows[0]!.id;
 
+        const defaultReorder = await getLowStockDefault(tx);
         for (const v of body.variants) {
           const sku = blankToNull(v.sku)?.toUpperCase() ?? generateSku(body.name);
           const barcode = blankToNull(v.barcode)?.toLowerCase() ?? generateBarcode();
@@ -352,7 +364,7 @@ productRoutes.post(
             INSERT INTO product_variants (product_id, size, colour, sku, barcode, selling_price, reorder_level)
             VALUES (${productId}, ${v.size.trim()}, ${v.colour?.trim() || null},
                     ${sku}, ${barcode},
-                    ${v.sellingPrice ?? null}, ${v.reorderLevel ?? 0})
+                    ${v.sellingPrice ?? null}, ${v.reorderLevel ?? defaultReorder})
             RETURNING id
           `;
           await tx`INSERT INTO inventory_balances (variant_id) VALUES (${variantRows[0]!.id})`;
@@ -420,12 +432,13 @@ productRoutes.patch(
             `;
           } else {
             // New variant added while editing: blank SKU/barcode → generate.
+            const defaultReorder = await getLowStockDefault(tx);
             const sku = blankToNull(v.sku)?.toUpperCase() ?? generateSku(existing[0]!.name);
             const barcode = blankToNull(v.barcode)?.toLowerCase() ?? generateBarcode();
             const rows = await tx<{ id: string }[]>`
               INSERT INTO product_variants (product_id, size, colour, sku, barcode, selling_price, reorder_level)
               VALUES (${id}, ${v.size.trim()}, ${v.colour?.trim() || null}, ${sku},
-                      ${barcode}, ${v.sellingPrice ?? null}, ${v.reorderLevel ?? 0})
+                      ${barcode}, ${v.sellingPrice ?? null}, ${v.reorderLevel ?? defaultReorder})
               RETURNING id
             `;
             await tx`INSERT INTO inventory_balances (variant_id) VALUES (${rows[0]!.id}) ON CONFLICT (variant_id) DO NOTHING`;

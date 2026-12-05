@@ -56,6 +56,17 @@ notificationRoutes.get("/unread-count", requireAuth, async (c) => {
   return ok(c, { unread: Number(rows[0]?.count ?? 0) });
 });
 
+notificationRoutes.post("/:id/read", requireAuth, async (c) => {
+  const user = c.get("user");
+  const id = c.req.param("id");
+  await sql`
+    INSERT INTO notification_state (user_id, notification_id, read_at)
+    VALUES (${user.id}, ${id}, now())
+    ON CONFLICT (user_id, notification_id) DO UPDATE SET read_at = COALESCE(notification_state.read_at, now())
+  `;
+  return ok(c, { ok: true });
+});
+
 notificationRoutes.post("/read-all", requireAuth, async (c) => {
   const user = c.get("user");
   await sql`

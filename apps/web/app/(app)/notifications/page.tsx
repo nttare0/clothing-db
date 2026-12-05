@@ -79,6 +79,8 @@ export default function NotificationsPage() {
         email: r.email,
         expiresInMinutes: r.expiresInMinutes,
       });
+      void api(`/notifications/${n.id}/read`, { method: "POST" }).catch(() => {});
+      setItems((rows) => rows?.map((item) => (item.id === n.id ? { ...item, readAt: item.readAt ?? new Date().toISOString() } : item)) ?? rows);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not generate OTP.");
     } finally {

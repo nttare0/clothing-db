@@ -18,6 +18,7 @@ import {
   requireAuth,
 } from "../http";
 import { rateLimit, signinLockSeconds, recordSigninFailure, clearSigninFailures } from "../rate-limit"; // rateLimit still guards forgot-password
+import { sendPushToAll } from "../push";
 import { zValidator } from "@hono/zod-validator";
 import { hook } from "../validate";
 
@@ -193,19 +194,27 @@ authRoutes.post(
       // No email transport configured: notify the store owner so they can generate a 1-time OTP.
       if (user) {
         const display = user.name ? `${user.name} (${user.email})` : user.email;
+        const body = `${display} requested a one-time reset code.`;
         await sql`
           INSERT INTO notifications (type, severity, title, body, action_href, action_label, entity_type, entity_id)
           VALUES (
             'password_reset_request',
             'info',
             'Password reset requested',
-            ${`${display} requested a one-time reset code.`},
+            ${body},
             '/staff',
             'Open staff',
             'user',
             ${user.id}
           )
         `;
+        void sendPushToAll({
+          title: "Password reset requested",
+          body,
+          url: "/notifications",
+          tag: `pwd-reset-${user.id}`,
+          severity: "info",
+        }).catch(() => {});
       }
       return ok(c, { ok: true, mode: "owner_otp" });
     }
