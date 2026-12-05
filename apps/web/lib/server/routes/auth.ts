@@ -94,6 +94,7 @@ authRoutes.post(
       VALUES (${user.id}, ${hashToken(token)}, now() + make_interval(secs => ${SESSION_TTL_SECONDS}))
     `;
     await sql`UPDATE users SET last_sign_in_at = now() WHERE id = ${user.id}`;
+    await audit(user.id, "auth.login", "user", user.id, { requestId: c.get("requestId") });
 
     setCookie(c, SESSION_COOKIE, token, {
       httpOnly: true,
