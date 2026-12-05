@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorAlert } from "@/components/state";
+import { UserAvatar } from "@/components/user-avatar";
 import { RoleGate } from "@/components/role-gate";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -250,7 +251,10 @@ export default function StaffPage() {
                 {items.map((u) => (
                   <TableRow key={u.id}>
                     <TableCell className="pl-4">
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar seed={u.id || u.email} name={u.name} size={32} />
                       <p className="max-w-44 truncate font-medium" title={u.name}>{u.name}</p>
+                    </div>
                       <p className="max-w-44 truncate text-xs text-muted-foreground" title={u.email}>{u.email}</p>
                       {u.username ? <p className="max-w-44 truncate font-mono text-[11px] text-muted-foreground" title={`Username: ${u.username}`}>@{u.username}</p> : null}
                     </TableCell>
