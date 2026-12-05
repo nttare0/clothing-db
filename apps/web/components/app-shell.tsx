@@ -189,13 +189,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     items: section.items.filter((item) => !item.permission || roleCan(me?.role, item.permission)),
   })).filter((section) => section.items.length > 0);
 
-  const initials = (me?.name ?? me?.email ?? "S")
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase())
-    .join("");
-
   const nav = (
     <nav aria-label="Primary" className="flex h-full flex-col gap-6 overflow-y-auto px-3 py-4">
       <Link href="/dashboard" className="flex items-center gap-2.5 px-2" aria-label="ClothFlow home">
