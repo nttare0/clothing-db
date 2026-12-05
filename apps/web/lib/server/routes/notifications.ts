@@ -16,10 +16,11 @@ notificationRoutes.get("/", requireAuth, async (c) => {
       body: string | null;
       action_href: string | null;
       action_label: string | null;
+      entity_id: string | null;
       read_at: string | null;
     }[]
   >`
-    SELECT n.id, n.created_at, n.severity, n.type, n.title, n.body, n.action_href, n.action_label, ns.read_at
+    SELECT n.id, n.created_at, n.severity, n.type, n.title, n.body, n.action_href, n.action_label, n.entity_id, ns.read_at
     FROM notifications n
     LEFT JOIN notification_state ns
       ON ns.notification_id = n.id AND ns.user_id = ${user.id}
@@ -32,10 +33,12 @@ notificationRoutes.get("/", requireAuth, async (c) => {
       id: r.id,
       createdAt: r.created_at,
       severity: r.severity,
+      type: r.type,
       title: r.title,
       body: r.body,
       actionLabel: r.action_label,
       actionHref: r.action_href,
+      entityId: r.entity_id,
       readAt: r.read_at,
     })),
   });
