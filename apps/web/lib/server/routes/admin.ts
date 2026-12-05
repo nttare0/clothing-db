@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../db";
@@ -6,7 +6,7 @@ import { audit, fail, ok, requireAuth, requirePermission } from "../http";
 import { AUDIT_AREA_KEYS, auditAreaRegex, type AuditAreaKey } from "@/lib/audit-areas";
 import { zValidator } from "@hono/zod-validator";
 import { hook } from "../validate";
-import { hashPassword } from "../crypto";
+import { hashPassword, hashToken } from "../crypto";
 
 // Owner-only staff management.
 export const staffRoutes = new Hono();
@@ -303,6 +303,23 @@ staffRoutes.post("/:id/reset-password", requireAuth, requirePermission("staff.ma
   await sql`UPDATE sessions SET revoked_at = now() WHERE user_id = ${id} AND revoked_at IS NULL`;
   await audit(actor.id, "staff.reset_password", "user", id, { requestId: c.get("requestId") });
   return ok(c, { tempPassword, username: existing[0]!.username });
+});
+
+staffRoutes.post("/:id/reset-otp", requireAuth, requirePermission("staff.manage"), async (c) => {
+  const id = c.req.param("id");
+  const actor = c.get("user");
+  const existing = await sql<{ id: string; email: string; name: string | null }[]>`
+    SELECT id, email, name FROM users WHERE id = ${id} AND status = 'active' LIMIT 1
+  `;
+  if (existing.length === 0) return fail(c, 404, "NOT_FOUND", "Active user not found.");
+
+  const otp = String(randomInt(100000, 1000000));
+  await sql`
+    INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+    VALUES (${id}, ${hashToken(otp)}, now() + interval '15 minutes')
+  `;
+  await audit(actor.id, "staff.reset_otp", "user", id, { requestId: c.get("requestId") });
+  return ok(c, { otp, expiresInMinutes: 15, email: existing[0]!.email, name: existing[0]!.name });
 });
 
 // ---------- Audit log (owner-only, read-only) ----------

@@ -190,13 +190,24 @@ authRoutes.post(
 
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) {
-      // Honest behaviour: without an email transport we cannot deliver a reset link.
-      return fail(
-        c,
-        503,
-        "EMAIL_UNAVAILABLE",
-        "Email delivery is not configured for this deployment. Ask the store owner to reset your password.",
-      );
+      // No email transport configured: notify the store owner so they can generate a 1-time OTP.
+      if (user) {
+        const display = user.name ? `${user.name} (${user.email})` : user.email;
+        await sql`
+          INSERT INTO notifications (type, severity, title, body, action_href, action_label, entity_type, entity_id)
+          VALUES (
+            'password_reset_request',
+            'info',
+            'Password reset requested',
+            ${`${display} requested a one-time reset code.`},
+            '/staff',
+            'Open staff',
+            'user',
+            ${user.id}
+          )
+        `;
+      }
+      return ok(c, { ok: true, mode: "owner_otp" });
     }
 
     if (user) {
@@ -260,6 +271,56 @@ authRoutes.post(
       await tx`UPDATE sessions SET revoked_at = now() WHERE user_id = ${record.user_id} AND revoked_at IS NULL`;
     });
     await audit(record.user_id, "auth.reset_password", "user", record.user_id, {
+      requestId: c.get("requestId"),
+    });
+    return ok(c, { ok: true });
+  },
+);
+
+authRoutes.post(
+  "/reset-password-otp",
+  zValidator(
+    "json",
+    z.object({
+      email: z.string().trim().email().max(254),
+      otp: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the store owner."),
+      password: z.string().min(10, "New password must be at least 10 characters.").max(200),
+    }),
+    hook,
+  ),
+  async (c) => {
+    const { email, otp, password } = c.req.valid("json");
+    const key = email.toLowerCase();
+    const ip = clientIp(c);
+    if (!rateLimit(`reset-otp:${ip}`, 10, 15 * 60_000)) {
+      return fail(c, 429, "RATE_LIMITED", "Too many attempts. Try again later.");
+    }
+
+    const users = await sql<{ id: string }[]>`
+      SELECT id FROM users WHERE lower(btrim(email)) = ${key} AND status = 'active' LIMIT 1
+    `;
+    const user = users[0];
+    if (!user) return fail(c, 400, "OTP_INVALID", "Invalid email or reset code.");
+
+    const rows = await sql<{ id: string; expires_at: Date; used_at: Date | null }[]>`
+      SELECT id, expires_at, used_at FROM password_reset_tokens
+      WHERE user_id = ${user.id} AND token_hash = ${hashToken(otp)}
+      ORDER BY created_at DESC LIMIT 1
+    `;
+    const record = rows[0];
+    if (!record) return fail(c, 400, "OTP_INVALID", "Invalid email or reset code.");
+    if (record.used_at) return fail(c, 400, "OTP_INVALID", "This reset code has already been used.");
+    if (new Date(record.expires_at).getTime() < Date.now()) {
+      return fail(c, 400, "OTP_EXPIRED", "This reset code has expired. Ask the store owner for a new one.");
+    }
+
+    await sql.begin(async (tx) => {
+      await tx`UPDATE users SET password_hash = ${hashPassword(password)}, password_changed_at = now(), updated_at = now() WHERE id = ${user.id}`;
+      await tx`UPDATE password_reset_tokens SET used_at = now() WHERE id = ${record.id}`;
+      await tx`UPDATE sessions SET revoked_at = now() WHERE user_id = ${user.id} AND revoked_at IS NULL`;
+    });
+    await audit(user.id, "auth.reset_password", "user", user.id, {
+      after: { method: "owner_otp" },
       requestId: c.get("requestId"),
     });
     return ok(c, { ok: true });
