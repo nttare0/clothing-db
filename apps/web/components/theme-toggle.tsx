@@ -41,6 +41,30 @@ export function ThemeToggle() {
   const current = theme ?? "system";
   const TriggerIcon = current === "light" || (current === "system" && resolvedTheme === "light") ? SunIcon : current === "dark" || resolvedTheme === "dark" ? MoonIcon : MonitorIcon;
 
+  function applyTheme(next: "light" | "dark" | "system") {
+    if (next === current) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!reduced && typeof document !== "undefined" && "startViewTransition" in document) {
+      (document as Document & { startViewTransition: (cb: () => void) => void }).startViewTransition(() => {
+        setTheme(next);
+      });
+      return;
+    }
+
+    if (!reduced && typeof document !== "undefined") {
+      const root = document.documentElement;
+      root.classList.add("theme-transitioning");
+      setTheme(next);
+      window.setTimeout(() => root.classList.remove("theme-transitioning"), 260);
+      return;
+    }
+
+    setTheme(next);
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -59,7 +83,7 @@ export function ThemeToggle() {
           return (
             <DropdownMenuItem
               key={id}
-              onClick={() => setTheme(id)}
+              onClick={() => applyTheme(id)}
               aria-current={active ? "true" : undefined}
               className="gap-2.5"
             >
