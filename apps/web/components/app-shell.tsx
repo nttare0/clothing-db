@@ -91,7 +91,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
-type Me = { name: string | null; email: string; role: string | null; impersonation?: { byName: string | null } | null };
+type Me = { id?: string; name: string | null; email: string; role: string | null; impersonation?: { byName: string | null } | null };
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
