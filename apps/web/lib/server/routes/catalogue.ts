@@ -111,7 +111,8 @@ export function isUuid(value: string): boolean {
 }
 
 // ---------- Products ----------
-async function getLowStockDefault(db: typeof sql): Promise<number> {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function getLowStockDefault(db: any): Promise<number> {
   try {
     const rows = await db<{ value: unknown }[]>`SELECT value FROM settings WHERE key = 'low_stock_default' LIMIT 1`;
     const n = Number(rows[0]?.value);
