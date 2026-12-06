@@ -25,6 +25,7 @@ notificationRoutes.get("/", requireAuth, async (c) => {
     LEFT JOIN notification_state ns
       ON ns.notification_id = n.id AND ns.user_id = ${user.id}
     WHERE ns.dismissed_at IS NULL
+      AND (${user.role === "owner"} OR n.type <> 'password_reset_request')
     ORDER BY n.created_at DESC
     LIMIT 50
   `;
@@ -46,12 +47,14 @@ notificationRoutes.get("/", requireAuth, async (c) => {
 
 notificationRoutes.get("/unread-count", requireAuth, async (c) => {
   const user = c.get("user");
+  const isOwner = user.role === "owner";
   const rows = await sql<{ count: string }[]>`
     SELECT COUNT(*)::text AS count
     FROM notifications n
     LEFT JOIN notification_state ns
       ON ns.notification_id = n.id AND ns.user_id = ${user.id}
     WHERE ns.dismissed_at IS NULL AND ns.read_at IS NULL
+      AND (${isOwner} OR n.type <> 'password_reset_request')
   `;
   return ok(c, { unread: Number(rows[0]?.count ?? 0) });
 });
