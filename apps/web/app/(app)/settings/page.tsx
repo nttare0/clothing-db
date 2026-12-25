@@ -24,6 +24,8 @@ type Settings = {
   low_stock_default?: number;
   allowed_payment_methods?: string[];
   app_name?: string;
+  app_tagline?: string;
+  brand_color?: string;
   app_icon_url?: string;
   favicon_url?: string;
 };
@@ -87,6 +89,8 @@ export default function SettingsPage() {
           low_stock_default: form.low_stock_default,
           allowed_payment_methods: form.allowed_payment_methods,
           app_name: form.app_name?.trim() || undefined,
+          app_tagline: form.app_tagline?.trim() ?? "",
+          brand_color: form.brand_color || undefined,
           app_icon_url: form.app_icon_url ?? "",
           favicon_url: form.favicon_url ?? "",
         },
@@ -193,14 +197,52 @@ export default function SettingsPage() {
                   <CardDescription>Customize the web app name, icon, and browser tab favicon.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="app-name">Web app name</Label>
-                    <Input
-                      id="app-name"
-                      placeholder="ClothFlow"
-                      value={form.app_name ?? ""}
-                      onChange={(e) => setForm({ ...form, app_name: e.target.value })}
-                    />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="app-name">Web app name</Label>
+                      <Input
+                        id="app-name"
+                        placeholder="ClothFlow"
+                        value={form.app_name ?? ""}
+                        onChange={(e) => setForm({ ...form, app_name: e.target.value })}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="app-tagline">Tagline / subtitle</Label>
+                      <Input
+                        id="app-tagline"
+                        placeholder="Store operations"
+                        value={form.app_tagline ?? ""}
+                        onChange={(e) => setForm({ ...form, app_tagline: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="brand-color">Primary brand color</Label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        id="brand-color"
+                        type="color"
+                        value={form.brand_color ?? "#3157D5"}
+                        onChange={(e) => setForm({ ...form, brand_color: e.target.value })}
+                        className="h-9 w-12 cursor-pointer rounded-md border border-border bg-transparent p-0.5"
+                      />
+                      {["#3157D5", "#059669", "#C2410C", "#7C3AED", "#BE123C", "#18181B"].map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Use color ${hex}`}
+                          onClick={() => setForm({ ...form, brand_color: hex })}
+                          className={`size-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                            (form.brand_color ?? "#3157D5").toLowerCase() === hex.toLowerCase()
+                              ? "border-foreground ring-2 ring-offset-2 ring-foreground/30"
+                              : "border-transparent"
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">

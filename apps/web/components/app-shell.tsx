@@ -134,8 +134,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const online = useOnline();
   const [open, setOpen] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [branding, setBranding] = useState<{ appName: string; appIconUrl: string; faviconUrl: string }>({
+  const [branding, setBranding] = useState<{ appName: string; appTagline: string; brandColor: string; appIconUrl: string; faviconUrl: string }>({
     appName: "ClothFlow",
+    appTagline: "Store operations",
+    brandColor: "",
     appIconUrl: "",
     faviconUrl: "",
   });
@@ -176,10 +178,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Unique browser-tab title per screen (authenticated pages are noindex,
   // so titles exist for people, not crawlers).
   useEffect(() => {
-    api<{ app_name?: string; app_icon_url?: string; favicon_url?: string }>("/settings")
+    api<{ app_name?: string; app_tagline?: string; brand_color?: string; app_icon_url?: string; favicon_url?: string }>("/settings")
       .then((s) => {
         setBranding({
           appName: s.app_name?.trim() || "ClothFlow",
+          appTagline: s.app_tagline?.trim() || "Store operations",
+          brandColor: s.brand_color || "",
           appIconUrl: s.app_icon_url || "",
           faviconUrl: s.favicon_url || "",
         });
@@ -190,6 +194,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.title = `${titleFor(pathname)} · ${branding.appName}`;
   }, [pathname, branding.appName]);
+
+  useEffect(() => {
+    if (!branding.brandColor) return;
+    document.documentElement.style.setProperty("--primary", branding.brandColor);
+    document.documentElement.style.setProperty("--ring", branding.brandColor);
+  }, [branding.brandColor]);
 
   useEffect(() => {
     if (!branding.faviconUrl) return;
@@ -229,7 +239,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </span>
         <span className="flex flex-col leading-tight">
           <span className="text-base font-semibold tracking-tight text-foreground">{branding.appName}</span>
-          <span className="text-[11px] text-muted-foreground">Store operations</span>
+          <span className="text-[11px] text-muted-foreground">{branding.appTagline}</span>
         </span>
       </Link>
 

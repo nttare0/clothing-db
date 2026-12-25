@@ -423,6 +423,8 @@ settingsRoutes.patch(
   zValidator("json", z.object({
     store_name: z.string().trim().min(1).max(120).optional(),
     app_name: z.string().trim().min(1).max(60).optional(),
+    app_tagline: z.string().trim().max(80).optional(),
+    brand_color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Brand color must be a 6-digit hex color.").optional(),
     app_icon_url: z.string().trim().max(250_000).optional(),
     favicon_url: z.string().trim().max(250_000).optional(),
     store_address: z.string().trim().max(300).optional(),
