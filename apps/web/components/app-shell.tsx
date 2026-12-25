@@ -134,6 +134,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const online = useOnline();
   const [open, setOpen] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
+  const [branding, setBranding] = useState<{ appName: string; appIconUrl: string; faviconUrl: string }>({
+    appName: "ClothFlow",
+    appIconUrl: "",
+    faviconUrl: "",
+  });
   const [unread, setUnread] = useState<number | null>(null);
   const demoOn = useDemoActive();
   // Close the mobile menu on navigation — state adjusted during render (React-endorsed pattern).
@@ -171,8 +176,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Unique browser-tab title per screen (authenticated pages are noindex,
   // so titles exist for people, not crawlers).
   useEffect(() => {
-    document.title = `${titleFor(pathname)} · ClothFlow`;
-  }, [pathname]);
+    api<{ app_name?: string; app_icon_url?: string; favicon_url?: string }>("/settings")
+      .then((s) => {
+        setBranding({
+          appName: s.app_name?.trim() || "ClothFlow",
+          appIconUrl: s.app_icon_url || "",
+          faviconUrl: s.favicon_url || "",
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    document.title = `${titleFor(pathname)} · ${branding.appName}`;
+  }, [pathname, branding.appName]);
+
+  useEffect(() => {
+    if (!branding.faviconUrl) return;
+    let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.href = branding.faviconUrl;
+  }, [branding.faviconUrl]);
 
   useEffect(() => {
     api<Me>("/auth/me")
@@ -191,12 +219,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const nav = (
     <nav aria-label="Primary" className="flex h-full flex-col gap-6 overflow-y-auto px-3 py-4">
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-2" aria-label="ClothFlow home">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <ShirtIcon className="size-5" aria-hidden />
+      <Link href="/dashboard" className="flex items-center gap-2.5 px-2" aria-label={`${branding.appName} home`}>
+        <span className="flex size-9 items-center justify-center overflow-hidden rounded-lg bg-primary text-primary-foreground">
+          {branding.appIconUrl ? (
+            <img src={branding.appIconUrl} alt={branding.appName} className="size-9 object-cover" />
+          ) : (
+            <ShirtIcon className="size-5" aria-hidden />
+          )}
         </span>
         <span className="flex flex-col leading-tight">
-          <span className="text-base font-semibold tracking-tight text-foreground">ClothFlow</span>
+          <span className="text-base font-semibold tracking-tight text-foreground">{branding.appName}</span>
           <span className="text-[11px] text-muted-foreground">Store operations</span>
         </span>
       </Link>
@@ -293,7 +325,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MenuIcon />
           </Button>
           <p className="hidden min-w-0 truncate text-sm text-muted-foreground sm:block">
-            ClothFlow <span aria-hidden>·</span> Store workspace
+            {branding.appName} <span aria-hidden>·</span> Store workspace
           </p>
 
           <div className="ml-auto flex items-center gap-1.5">

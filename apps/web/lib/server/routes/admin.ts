@@ -396,7 +396,7 @@ auditRoutes.get("/:id", requireAuth, requirePermission("audit.view"), async (c) 
 
 // ---------- Settings ----------
 export const settingsRoutes = new Hono();
-const PUBLIC_KEYS = ["store_name", "store_address", "store_phone", "receipt_footer", "currency", "low_stock_default", "allowed_payment_methods"] as const;
+const PUBLIC_KEYS = ["store_name", "store_address", "store_phone", "receipt_footer", "currency", "low_stock_default", "allowed_payment_methods", "app_name", "app_icon_url", "favicon_url"] as const;
 type PublicKey = (typeof PUBLIC_KEYS)[number];
 
 settingsRoutes.get("/", requireAuth, async (c) => {
@@ -408,6 +408,7 @@ settingsRoutes.get("/", requireAuth, async (c) => {
   }
   // Fill defaults so a fresh deployment still prints a sensible receipt.
   if (out.store_name === undefined) out.store_name = "ClothFlow Store";
+  if (out.app_name === undefined) out.app_name = "ClothFlow";
   if (out.currency === undefined) out.currency = "RWF";
   if (out.low_stock_default === undefined) out.low_stock_default = 5;
   if (out.receipt_footer === undefined) out.receipt_footer = "Thank you for shopping with us";
@@ -421,6 +422,9 @@ settingsRoutes.patch(
   requirePermission("settings.manage"),
   zValidator("json", z.object({
     store_name: z.string().trim().min(1).max(120).optional(),
+    app_name: z.string().trim().min(1).max(60).optional(),
+    app_icon_url: z.string().trim().max(250_000).optional(),
+    favicon_url: z.string().trim().max(250_000).optional(),
     store_address: z.string().trim().max(300).optional(),
     store_phone: z.string().trim().max(40).optional(),
     receipt_footer: z.string().trim().max(200).optional(),

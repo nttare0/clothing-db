@@ -23,6 +23,9 @@ type Settings = {
   receipt_footer?: string;
   low_stock_default?: number;
   allowed_payment_methods?: string[];
+  app_name?: string;
+  app_icon_url?: string;
+  favicon_url?: string;
 };
 
 const METHODS: { id: string; label: string }[] = [
@@ -83,6 +86,9 @@ export default function SettingsPage() {
           receipt_footer: form.receipt_footer?.trim() || undefined,
           low_stock_default: form.low_stock_default,
           allowed_payment_methods: form.allowed_payment_methods,
+          app_name: form.app_name?.trim() || undefined,
+          app_icon_url: form.app_icon_url ?? "",
+          favicon_url: form.favicon_url ?? "",
         },
       });
       toast.success("Settings saved");
@@ -181,6 +187,86 @@ export default function SettingsPage() {
             </Card>
 
             <div>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Web branding</CardTitle>
+                  <CardDescription>Customize the web app name, icon, and browser tab favicon.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="app-name">Web app name</Label>
+                    <Input
+                      id="app-name"
+                      placeholder="ClothFlow"
+                      value={form.app_name ?? ""}
+                      onChange={(e) => setForm({ ...form, app_name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor="app-icon-file">Web icon / logo</Label>
+                      <div className="flex items-center gap-3">
+                        {form.app_icon_url ? (
+                          <img src={form.app_icon_url} alt="Web icon preview" className="size-10 rounded-lg border border-border object-cover" />
+                        ) : (
+                          <div className="flex size-10 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">None</div>
+                        )}
+                        <Input
+                          id="app-icon-file"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (file.size > 150_000) {
+                              toast.error("Icon must be under 150 KB.");
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = () => setForm((f) => (f ? { ...f, app_icon_url: String(reader.result ?? "") } : f));
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                        {form.app_icon_url ? (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setForm({ ...form, app_icon_url: "" })}>Clear</Button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor="favicon-file">Favicon</Label>
+                      <div className="flex items-center gap-3">
+                        {form.favicon_url ? (
+                          <img src={form.favicon_url} alt="Favicon preview" className="size-10 rounded-lg border border-border object-cover" />
+                        ) : (
+                          <div className="flex size-10 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">None</div>
+                        )}
+                        <Input
+                          id="favicon-file"
+                          type="file"
+                          accept="image/png,image/x-icon,image/svg+xml,image/webp"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (file.size > 150_000) {
+                              toast.error("Favicon must be under 150 KB.");
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = () => setForm((f) => (f ? { ...f, favicon_url: String(reader.result ?? "") } : f));
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                        {form.favicon_url ? (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setForm({ ...form, favicon_url: "" })}>Clear</Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
               <Button type="submit" size="lg" disabled={pending}>{pending ? "Saving…" : "Save settings"}</Button>
             </div>
           </form>
